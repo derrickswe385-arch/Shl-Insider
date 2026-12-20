@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {Script} from 'node:vm';
+import worker,{parseStats,parseGames} from './worker.js';
+const req=p=>new Request('https://example.test'+p);
+const fixture={stats:[{info:{code:'FBK',siteDisplayName:'Färjestad BK'},gp:20,p:40,g:65,ga:45,w:12,rank:1},{info:{code:'SAIK',siteDisplayName:'Skellefteå AIK'},gp:20,p:35,g:60,ga:50,w:10,rank:2}]};
+const game={gameInfo:[{uuid:'test-game',rawStartDateTime:'2026-12-20T14:00:00Z',state:'post-game',homeTeamInfo:{code:'FBK',names:{full:'Färjestad BK'},score:3},awayTeamInfo:{code:'SAIK',names:{full:'Skellefteå AIK'},score:0}}]};
+test('Tabelltolkning (syntetiska värden)',()=>{let rs=parseStats(fixture);assert.equal(rs.length,2);assert.equal(rs[0].p,40);assert.equal(rs[0].ga,45)});
+test('Matcher med noll mål',()=>{let g=parseGames(game)[0];assert.equal(g.as,0);assert.equal(g.hs,3);assert.equal(g.home.name,'Färjestad BK')});
+test('Okänd data ger inga påhittade värden',()=>{assert.deepEqual(parseStats({foo:1}),[]);assert.deepEqual(parseGames({foo:1}),[])});
+test('Startsida, JS-syntax, ikon och konfiguration',async()=>{let res=await worker.fetch(req('/'));assert.equal(res.status,200);let html=await res.text();assert.match(html,/SHL/);new Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);let icon=await worker.fetch(req('/icon.png'));assert.equal(icon.headers.get('Content-Type'),'image/png');assert.equal(createHash('sha256').update(Buffer.from(await icon.arrayBuffer())).digest('hex'),'04fc0cb84ff1ea1e52c44f3b22a6748bb6358670eb58cfd37a3271067a28d220');let h=await (await worker.fetch(req('/api/health'))).json();assert.equal(h.oddsConfigured,false);let m=await (await worker.fetch(req('/manifest.webmanifest'))).json();assert.equal(m.start_url,'/')});
+test('Odds utan nyckel kräver inget externt anrop',async()=>{let o=await (await worker.fetch(req('/api/odds'))).json();assert.equal(o.configured,false);assert.deepEqual(o.games,[])});
+test('API-routes med mockad SHL och RSS',async()=>{const old=globalThis.fetch;globalThis.fetch=async u=>{let s=String(u);if(s.includes('standings_standings'))return Response.json(fixture);if(s.includes('game-schedule'))return Response.json(game);if(s.includes('news.google.com'))return new Response('<rss><channel><item><title>Test</title></item></channel></rss>');return new Response('Forbidden',{status:403})};try{let t=await worker.fetch(req('/api/table'));assert.equal(t.status,200);assert.equal((await t.json()).rows.length,2);let g=await worker.fetch(req('/api/games'));assert.equal((await g.json()).games.length,1);let f=await worker.fetch(req('/api/news?q=Test'));assert.match(await f.text(),/<rss>/);let e=await worker.fetch(req('/api/news?feed=svt'));assert.equal(e.status,502);assert.match((await e.json()).error,/403/)}finally{globalThis.fetch=old}});

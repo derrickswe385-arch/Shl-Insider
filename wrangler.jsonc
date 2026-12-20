@@ -1,0 +1,6 @@
+{
+  "name": "shl-insider",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": true
+}
