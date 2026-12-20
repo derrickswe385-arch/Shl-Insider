@@ -65,3 +65,4 @@ Referenser:
 - https://py.sportsdataverse.org/docs/shl/reference/shl/other-2
 - https://developers.cloudflare.com/workers/ci-cd/builds/
 - https://the-odds-api.com/sports/shl-odds.html
+Version 5.1
