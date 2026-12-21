@@ -1,4 +1,4 @@
-# SHL Insider 5.7.1 – PRIVAT VERSION med inbyggda API-nycklar
+# SHL Insider 5.8 – PRIVAT VERSION med inbyggda API-nycklar
 
 Inofficiell personlig hockeyapp. Samma Worker-namn och Swehockey-statistik som version 5.3. Favoritlag och bevakningar ligger kvar i webbläsaren.
 
@@ -8,7 +8,25 @@ Inofficiell personlig hockeyapp. Samma Worker-namn och Swehockey-statistik som v
 2. Öppna ditt befintliga GitHub-repository Shl-Insider, välj Add file → Upload files.
 3. Dra in alla sju filer (inte ZIP-filen eller mappen) och ersätt de gamla. Commit changes till main.
 4. Cloudflare Workers & Pages → shl-insider → Deployments: vänta på Ready. Öppna Visit och tryck Ctrl+F5.
-5. Kontrollera /api/health: version ska vara 5.7.1. Om den gamla ikonen ligger kvar i hemskärmens genväg, ta bort genvägen och lägg till den igen.
+5. Kontrollera /api/health: version ska vara 5.8. Om den gamla ikonen ligger kvar i hemskärmens genväg, ta bort genvägen och lägg till den igen.
+
+## Nytt i 5.8: klubbarkiv, läsvy och AI-sökning
+
+- Utöver RSS och sökindex används den officiella klubbwebbens artikelarkiv (samma offentliga sökvägar som klubbens nyhetssida använder). Perioden och laget avgränsar hämtningen. Det hämtas upp till tre arkivsidor med 100 poster och riktade ämnessökningar. Upp till 16 artiklar kontrolleras för matchstatistik eller intervjuer/uttalanden, spridda över längre intervall. Detta är inte ett fullständigt historiskt index.
+- Frölundas damartiklar filtreras bort när klubben märker dem FHC DAM eller texten uttryckligen gäller SDHL. Samma filter används för övriga lag.
+- En matchartikel som faktiskt innehåller statistik kan visa skott, utvisningsminuter och publik direkt i appen. Uttalanden är märkta som sådana, inte som en hel intervju.
+- Läs i appen visar utgivarens egen sida i en inbäddad läsvy när adressen är direkt och utgivaren tillåter det. Betalväggar eller inbäddningsspärrar kringgås inte. Ingen artikeltext kopieras i sin helhet till appen.
+- Status för båda oddsleverantörernas serveranslutningar visas i Anpassa. Reservens tomma oddslista har kortare servercache än en lista med publicerade odds.
+
+### AI-sökning (valfri, separat från hockey- och odds-API)
+
+Nyheter → välj lag och period → skriv en fråga, t.ex. ”Vilka intervjuer har Frölunda publicerat senaste månaden?” → Sök och analysera med AI. Detta använder OpenAI Responses API med web_search, inte Googles interna sök-API. Svaret visas i appen på svenska med länkar till källor. AI kan ha fel: kontrollera datum, källor och uppgifter. Funktionen körs enbart när du själv klickar och har inte testats med en riktig OpenAI-nyckel.
+
+Aktivera en gång:
+1. Skapa en separat API-nyckel via https://platform.openai.com/api-keys och kontrollera fakturering samt eventuella krediter på OpenAI Platform. ChatGPT-abonnemang och API debiteras separat.
+2. Cloudflare → Workers & Pages → shl-insider → Settings → Variables and Secrets. Lägg till två Secret-variabler: OPENAI_API_KEY (nyckeln), AI_ACCESS_TOKEN (en lång slumpmässig privat åtkomstkod som du själv skapar). Deploy.
+3. I appen, under Nyheter, ange åtkomstkoden i AI-panelen och klicka på AI-sökning. Koden sparas endast i flikens minne. API-nyckeln ligger på servern, inte i GitHub eller HTML. Utan båda hemligheterna görs inga betalda AI-anrop. Dela inte åtkomstkoden.
+4. Normala nyhetssökningar, matcher och statistik behöver inte OpenAI. AI-sökningen begränsar verktygsanrop och svarslängd, men varje sökning kan kosta pengar. Se https://openai.com/api/pricing/.
 
 ## Nyheter och bevakningar
 
@@ -23,7 +41,7 @@ Offentliga YouTube-flöden från SHL (alla lag) och Färjestad BK (när FBK är 
 
 ## Matchodds – viktigt
 
-Användarens test av version 5.5 visar att direktnyckeln godkänns men att leverantören returnerar 0 SHL-matcher med odds. Detta är inte samma sak som en ogiltig nyckel. Version 5.7.1 skiljer mellan lista över tillgängliga matcher, förekomst av verkliga odds och återstående API-krediter.
+Användarens test av version 5.5 visar att direktnyckeln godkänns men att leverantören returnerar 0 SHL-matcher med odds. Detta är inte samma sak som en ogiltig nyckel. Version 5.8 skiljer mellan lista över tillgängliga matcher, förekomst av verkliga odds och återstående API-krediter.
 
 I Cloudflare: Workers & Pages → shl-insider → Settings → Variables and Secrets (inte Builds → Variables and secrets) → Add. Välj Secret, ange variabelnamn ODDS_API_KEY och själva nyckeln från The Odds API som värde. Välj Deploy. Lägg aldrig nyckeln i GitHub eller i en skärmbild.
 
@@ -35,7 +53,7 @@ NYTT: På Hem, välj Anslut oddsnyckel, eller Anpassa → Anslutningar → Match
 
 Konfigurationen har keep_vars:true så tidigare dashboard-variabler inte tas bort vid GitHub-deploy. Servern accepterar ODDS_API_KEY samt THE_ODDS_API_KEY, ODDSAPI_KEY och ODDS_KEY. Den rekommenderade variabeln är ODDS_API_KEY. /api/health visar oddsConfigured och namnet på hittad binding (aldrig värdet). När oddsConfigured:true, testa Matchodds via Anpassa. Om 401/403 visas: kontrollera nyckeln och åtkomsten hos leverantören. Om inga odds returneras kan SHL-marknaden sakna aktuella odds. Nyckeln måste fortfarande läggas in på rätt Worker. Oddsen hämtas från leverantören, kan vara fördröjda och kan förbruka API-kvot.
 
-### Diagnostik och reservleverantör i 5.7.1
+### Diagnostik och reservleverantör i 5.8
 
 Öppna Anpassa → Anslutningar, anslut nyckeln om det behövs och välj Diagnostisera Europa. Om inga odds levereras hämtar appen även leverantörens matchlista och sportstatus. Om Europa saknar odds kan du manuellt välja Prova Storbritannien (kan använda 1 kredit vid träff). Enligt leverantörens dokumentation är /events och /sports kostnadsfria; /odds förbrukar normalt en kredit per region och marknad som returnerar odds. Appen visar bara verkliga vinnarodds; den visar aldrig siffror som inte har levererats. Övriga SHL-matcher med odds visas separat när favoritlaget saknar priser. Inga odds kan garanteras, inte heller realtidsuppdatering. https://the-odds-api.com/liveapi/guides/v4/
 
@@ -63,8 +81,10 @@ https://oddspapi.io/en/pricing
 
 ## Test
 
-npm test (Node 22+ rekommenderas) kör 21 automatiska tester utan API-nyckel. Samtliga 21 godkändes. De omfattar bland annat statistikparser, Worker-rutter, version, nyhetsfiltrering, felaktiga nyhetsträffar i användarens skärmbilder, tidsperioder, oddsdiagnos, automatisk reservväxling, marknadsformat, inaktiva priser, cache, direktnyckel och YouTube-konfiguration.
+npm test (Node 22+ rekommenderas) kör 25 automatiska tester utan API-nyckel. Samtliga 25 godkändes. De omfattar bland annat statistikparser, Worker-rutter, version, nyhetsfiltrering, felaktiga nyhetsträffar i användarens skärmbilder, tidsperioder, oddsdiagnos, automatisk reservväxling, marknadsformat, inaktiva priser, cache, direktnyckel och YouTube-konfiguration.
 
-Provhämtning 21 december 2026 inför version 5.6: 155 nyhetsposter från SHL, Brynäs, SVT och nyhetsindex (Google och Bing) testades med den faktiska söklogiken. Alla fyra orelaterade skaderubriker i skärmbilden filtrerades bort. Den logiken är oförändrad i 5.7.1.
+Provhämtning 21 december 2026 inför version 5.6: 155 nyhetsposter från SHL, Brynäs, SVT och nyhetsindex (Google och Bing) testades med den faktiska söklogiken. Alla fyra orelaterade skaderubriker i skärmbilden filtrerades bort. Grundfiltren är bevarade; 5.8 kompletterar dem med verifierade arkivträffar.
 
-I version 5.7.1 har Worker-rutten /api/odds dessutom testats lokalt med giltig OddsPapi-nyckel: HTTP 200, 25 kommande SHL-matcher, 0 markerade med odds, 0 matchodds och inget anslutningsfel. Marknadskatalogens faktiska utfalls-ID 151/152 och 153/154/155 verifierades. Visning av odds med priser testades med simulerade svar, eftersom verkliga SHL-priser saknades i källsvaret. Den nya versionens produktionsmiljö har inte testats eller uppdaterats. Bilder, layout, statistik och YouTube-inställningar är bevarade. Du kan uppgradera direkt från 5.5 eller tidigare utan att installera 5.6 först.
+I föregående version 5.7.1 har Worker-rutten /api/odds testats lokalt med giltig OddsPapi-nyckel: HTTP 200, 25 kommande SHL-matcher, 0 markerade med odds, 0 matchodds och inget anslutningsfel. Marknadskatalogens faktiska utfalls-ID 151/152 och 153/154/155 verifierades. Visning av odds med priser testades med simulerade svar, eftersom verkliga SHL-priser saknades i källsvaret. Den nya versionens produktionsmiljö har inte testats eller uppdaterats. Bilder, layout, statistik och YouTube-inställningar är bevarade. Du kan uppgradera direkt från 5.5 eller tidigare utan att installera 5.6 först.
+
+Provhämtning 21 december 2026 med version 5.8: Frölunda, 30 dagar, 49 klubbrelevanta arkivposter och sex belagda uttalanden (inte sex hela intervjuer). Frölunda, 90 dagar, 146 arkivposter och 15 verifierade statistikartiklar med datum från 22 september till 19 december. Hämtningen kördes lokalt mot klubbens riktiga källor. Modellanrop och produktionsdeploy är inte live-testade.
