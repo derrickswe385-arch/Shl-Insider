@@ -1,32 +1,43 @@
-# SHL Insider 5.3
+# SHL Insider 5.4 – nyhetsflöden och bevakningar
 
-Inofficiell, mobilanpassad hockeyapp med svensk text, ljus sportdesign och en illustrerad matchbild (AI-genererad). Favoritlag, bevakningar och grupplänkar sparas lokalt i webbläsaren.
+Inofficiell personlig hockeyapp. Samma Worker-namn och Swehockey-statistik som version 5.3. Favoritlag och bevakningar ligger kvar i webbläsaren.
 
-## Uppdatera befintlig GitHub-anslutning
+## Installera uppdateringen
 
-1. Extrahera ZIP-filen på datorn.
-2. Öppna ditt GitHub-repository Shl-Insider, välj Add file → Upload files.
-3. Dra in de sex filerna ur mappen, inte ZIP-filen eller mappen själv. De ersätter befintliga filer vid samma namn. Installationen har samma Worker-namn och samma ikon som förr.
-4. Commit changes till main. Cloudflare Workers Builds kör npx wrangler deploy automatiskt.
-5. Cloudflare Workers & Pages → shl-insider → Deployments: vänta på Ready. Öppna Visit och tryck Ctrl+F5.
-6. Kontrollera /api/health: version ska vara 5.3.
+1. Extrahera ZIP-filen.
+2. Öppna ditt befintliga GitHub-repository Shl-Insider, välj Add file → Upload files.
+3. Dra in alla sju filer (inte ZIP-filen eller mappen) och ersätt de gamla. Commit changes till main.
+4. Cloudflare Workers & Pages → shl-insider → Deployments: vänta på Ready. Öppna Visit och tryck Ctrl+F5.
+5. Kontrollera /api/health: version ska vara 5.4. Om den gamla ikonen ligger kvar i hemskärmens genväg, ta bort genvägen och lägg till den igen.
 
-## Nyheter
+## Nyheter och bevakningar
 
-SVT Sport, HockeySverige och Google RSS (med en reservkälla) hämtas oberoende av varandra och visas så fort respektive källa svarar. Resultat sparas i webbläsarens minne i två minuter. Källor som inte svarar eller blockerar Worker-anrop kan ännu saknas. Läsaren visar text som källans RSS-flöde tillhandahåller. Hela artikeln kan inte garanteras; originalet är länkat. Facebooks privata gruppinnehåll hämtas inte automatiskt.
+Nyhetskällor: 14 klubbars officiella RSS-flöden, SHL, HockeyNews, Sportbladet, SVT Sport, HockeySverige. Tre andra RSS-källor och alla 14 klubbkällor var nåbara vid provhämtning 21 december 2026 (SHL, HockeyNews, Sportbladet samt klubbkällorna; SVT och HockeySverige kan variera). Nyheterna visas allt eftersom källorna svarar. Uppdatera-knappen begär nytt flöde, och öppna vyer förnyas var tredje minut. Sökningen söker i de nyheter som faktiskt finns i flödena, inte hela internet eller historiska arkiv. Välj Mitt lag eller Hela SHL/hockey och period. Den breda sökningen tar med alla klubbflöden. Teman som ”nya spelare”, ”värvningar” och ”skador” får relaterade sökbegrepp. En tom träfflista visar inte orelaterade artiklar. Egna bevakningar syns på startsidan och under Anpassa, med matchande artiklar. Ingen bakgrundsbevakning/push när appen är stängd. Artikelvyn visar beskrivningen som källan delar i RSS och länkar till artikeln; fullständiga artiklar kan inte garanteras.
 
-## Statistik och matcher
+## Socialt
 
-Svenska Ishockeyförbundets Swehockey används, med samma fungerande parser som version 5.2. Grundserien 2026/27 är konfigurerad. Radardiagrammet jämför tillgängliga mätvärden relativt ligan, inte manuellt inmatade siffror. Matchresultat är de senast publicerade uppgifterna, inte garanterad liveuppdatering. Nästa säsong kräver att rätt Swehockey-grupp konfigureras.
+Offentliga YouTube-flöden från SHL (alla lag) och Färjestad BK (när FBK är valt) med publiceringstid, förhandsbild och visningsantal när angivet. Prioriteras efter lagrelevans, senaste veckan och visningar. Båda kanalerna provhämtades (15 videoinlägg vardera). Vissa klipp blockerar inbäddning; använd då länken till YouTube. Inga Instagram-/Facebook-gruppinlägg hämtas; godkänd åtkomst till sådana flöden saknas.
 
-## Matchodds (valfritt)
+## Matchodds – viktigt
+
+På den befintliga produktionsservern version 5.3 kontrollerades /api/health: oddsConfigured:false. /api/odds svarade configured:false. Det innebär att Worker inte fick någon nyckel, inte att nyckeln har bevisats ogiltig.
 
 I Cloudflare: Workers & Pages → shl-insider → Settings → Variables and Secrets (inte Builds → Variables and secrets) → Add. Välj Secret, ange variabelnamn ODDS_API_KEY och själva nyckeln från The Odds API som värde. Välj Deploy. Lägg aldrig nyckeln i GitHub eller i en skärmbild.
 
-Kontrollera /api/health: oddsConfigured ska vara true. I appen: Anpassa → Anslutningar → Matchodds → Testa. Om nyckeln avvisas, kontrollera hos leverantören att den är aktiv, att SHL-marknaden ingår och att kvot finns. Om anslutningen fungerar men det inte finns odds visas ett tomt matchurval med förklaring. Oddsen kan vara fördröjda.
+Alternativ från terminalen i projektmappen om Wrangler är installerat och du är inloggad:
+npx wrangler secret put ODDS_API_KEY
+Klistra in värdet när Wrangler ber om det. Ingen nyckel i kommandoraden. Detta skapar en ny Worker-version.
 
-## Test utan API-nyckel
+Konfigurationen har keep_vars:true så tidigare dashboard-variabler inte tas bort vid GitHub-deploy. Servern accepterar ODDS_API_KEY samt THE_ODDS_API_KEY, ODDSAPI_KEY och ODDS_KEY. Den rekommenderade variabeln är ODDS_API_KEY. /api/health visar oddsConfigured och namnet på hittad binding (aldrig värdet). När oddsConfigured:true, testa Matchodds via Anpassa. Om 401/403 visas: kontrollera nyckeln och åtkomsten hos leverantören. Om inga odds returneras kan SHL-marknaden sakna aktuella odds. Nyckeln måste fortfarande läggas in på rätt Worker. Oddsen hämtas från leverantören, kan vara fördröjda och kan förbruka API-kvot.
 
-Node.js 22 eller senare rekommenderas. I mappen: npm test (inga paket eller nycklar behövs för testerna). För lokal Worker: npm install, npm run dev.
+## Bildkrediter
 
-Sju automatiska tester kontrollerar parser, felaktiga källor, serverrutter, frontendens JavaScript-syntax, version, bild samt oddsdiagnostik med simulerade svar. Dessutom kontrollerades sparade Swehockey-svar med 14 lag och 364 matcher. Ny version har inte körts på produktionsservern eller visuellt verifierats i en webbläsare här.
+- Välkomstfoto: “Färjestad BK vs Brynäs IF.jpg” av Bene Riobó, 19 september 2015, Wikimedia Commons, CC BY-SA 4.0. WebP-konverterad; visas med toning och beskärning i gränssnittet. https://commons.wikimedia.org/wiki/File:F%C3%A4rjestad_BK_vs_Bryn%C3%A4s_IF.jpg
+- Ikon: “Ericsson Globe Stockholm.jpg” av Alexandar Vujadinovic, 17 april 2018, Wikimedia Commons, CC BY-SA 4.0. Skalad till 512×512; verkligt flygfoto av Avicii Arena (Globen), inga tillskapade köer. https://commons.wikimedia.org/wiki/File:Ericsson_Globe_Stockholm.jpg
+- Bildlicens: https://creativecommons.org/licenses/by-sa/4.0/ . De två fotofilerna och deras skalade versioner i Worker omfattas av CC BY-SA 4.0.
+- Klubbmärken hämtas från SHL:s officiella Sportality-CDN för att identifiera respektive lag; märkena tillhör respektive rättighetshavare. Inofficiell app, inget samarbete med SHL. Kontrollera rättigheter innan offentlig kommersiell distribution.
+- Lagintroduktionen är en egen design och animeras vid start; kan hoppas över och respekterar inställning för minskad rörelse.
+
+## Test
+
+npm test (Node 22+ rekommenderas) kör 10 automatiska tester utan API-nyckel. Tester verifierar nyhets- och socialflödesrutter, sök- och bevakningsfilter, oddsdiagnostik, statistikparser, bilder, version och JavaScript-syntax. Därutöver provhämtades 14 officiella klubbflöden med 50 poster vardera, SHL 50, HockeyNews 20, Sportbladet 39 och två YouTube-flöden med 15 poster vardera. Alla 19 svar testades genom Worker-rutterna lokalt med de sparade svaren. Ingen riktig nyckel testades; version 5.4 är inte live ännu. Full visuell webbläsartestning kunde inte göras här. Källor kan blockera Cloudflare eller ändras i framtiden.
