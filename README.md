@@ -27,7 +27,7 @@ Socialt → Instagram använder Meta Business Discovery. För automatisk hämtni
 Matchodds använder The Odds API och OddsPapi som tidigare. Nyckelstatus visas separat från priser. Inga odds konstrueras. The Odds API gav odds på sex SHL-matcher vid testet. Tillgången varierar. Samma region kan återanvända ett svar i fem minuter per Worker-instans. Cachning garanterar ingen kostnadsgräns.
 
 ## Verifiering
-Kör npm test med Node 22+. 30 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Ingen publicering eller livekörning av Workers AI, OpenAI eller Instagram gjordes i denna version.
+Kör npm test med Node 22+. 31 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Workers AI och The Odds API testades på den publicerade appen. Separat OpenAI-sökning och Instagram har inte verifierats.
 
 ## Bildkrediter
 

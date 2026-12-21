@@ -103,3 +103,12 @@ test('Befintlig Cloudflare-nyckel fungerar och standardnamnet prioriteras',async
  assert.ok(used);assert.equal(result.games.length,1);assert.doesNotMatch(JSON.stringify([d,result]),/legacy-test-value/)
  }finally{globalThis.fetch=old}
 })
+test('Modellens sammanblandning av lag och okända källnummer sorteras bort',async()=>{
+ const old=globalThis.fetch;
+ try{
+ globalThis.fetch=async()=>Response.json({data:{articleItems:[{id:'one',publishedAt:new Date().toISOString(),header:'Klubben värvar',introRawText:'En ny spelare är klar.'}]}});
+ let calls=0;
+ let d=await (await worker.fetch(req('/api/digest?team=Fr%C3%B6lunda%20HC&days=7&topic=transfer'),{AI:{run:async()=>({response:++calls===1?'Damernas seger [1]':'Uppgift [8]'})}})).json();
+ assert.equal(calls,2);assert.equal(d.fallback,true);assert.doesNotMatch(d.answer,/Damernas|Uppgift/)
+ }finally{globalThis.fetch=old}
+})
