@@ -1,26 +1,29 @@
-# SHL Insider 5.5 – arkivsökning, video och odds
+# SHL Insider 5.7.1 – PRIVAT VERSION med inbyggda API-nycklar
 
 Inofficiell personlig hockeyapp. Samma Worker-namn och Swehockey-statistik som version 5.3. Favoritlag och bevakningar ligger kvar i webbläsaren.
 
 ## Installera uppdateringen
 
-1. Extrahera ZIP-filen.
+1. Gör först GitHub-repositoryt privat (Settings → General → Danger Zone → Change visibility). Dela inte detta ZIP-paket: det innehåller API-nycklar i Worker-källkoden. Extrahera ZIP-filen.
 2. Öppna ditt befintliga GitHub-repository Shl-Insider, välj Add file → Upload files.
 3. Dra in alla sju filer (inte ZIP-filen eller mappen) och ersätt de gamla. Commit changes till main.
 4. Cloudflare Workers & Pages → shl-insider → Deployments: vänta på Ready. Öppna Visit och tryck Ctrl+F5.
-5. Kontrollera /api/health: version ska vara 5.5. Om den gamla ikonen ligger kvar i hemskärmens genväg, ta bort genvägen och lägg till den igen.
+5. Kontrollera /api/health: version ska vara 5.7.1. Om den gamla ikonen ligger kvar i hemskärmens genväg, ta bort genvägen och lägg till den igen.
 
 ## Nyheter och bevakningar
 
 Nyhetskällor: 14 klubbars officiella RSS-flöden, SHL, HockeyNews, Sportbladet, SVT Sport, HockeySverige. Tre andra RSS-källor och alla 14 klubbkällor var nåbara vid provhämtning 21 december 2026 (SHL, HockeyNews, Sportbladet samt klubbkällorna; SVT och HockeySverige kan variera). Nyheterna visas allt eftersom källorna svarar. Uppdatera-knappen begär nytt flöde, och öppna vyer förnyas var tredje minut. Sökningar med ett sökord kompletterar RSS-flödena med HockeyNews arkivsökning och två öppna nyhetsindex (Google och Bing). HockeyNews hämtar två resultatsidor för längre perioder. Nyhetsindexens träffar kontrolleras mot sökord, valt lag och vald tidsperiod; resultatet är inte en fullständig genomsökning av internet. Källor kan tillfälligt blockera Cloudflare. Sökningen visar rubriker och de korta utdrag som utgivarna eller indexen tillhandahåller. Välj Mitt lag eller Hela SHL/hockey och period. Den breda sökningen tar med alla klubbflöden. Teman som ”nya förvärv”, ”nyförvärv”, ”nya spelare” och ”värvningar” använder riktiga övergångssignaler och synonymer. Klubbens besked, rapporterade värvningar och uppgifter/rykten märks separat. Resultatet visar en träffräkning och vald tidsperiod. Färjestaden och vanliga matchreferat filtreras bort. Uppdateringen är inte en automatisk faktagranskning; vid tveksamma träffar kontrollera originalkällan. En tom träfflista visar inte orelaterade artiklar. Egna bevakningar syns på startsidan och under Anpassa, med matchande artiklar. Ingen bakgrundsbevakning/push när appen är stängd. Artikelvyn visar beskrivningen som källan delar i RSS och länkar till artikeln; fullständiga artiklar kan inte garanteras.
 
+### Bevarat från 5.6 – strikt ämnesmatchning
+Skador, intervjuer, statistik, kontrakt, matcher och övergångsrykten har egna filter. Ett ord som ”borta” räcker inte längre för att klassas som skada; rubriken eller nyhetsutdragets inledning måste innehålla en konkret skadesignal. Ämnet ska dessutom kunna kopplas till valt lag; osäkra träffar med flera lag filtreras bort. Träffkort visar den relevanta rubriken eller meningen. Tidsfiltret gäller publiceringsdatum, och arkivfrågor byggs med ämnessynonymer och vald klubb. Bevakningar använder samma filter. Det är avsiktligt strikt: en relevant artikel kan saknas om källan inte delar tillräckligt med text, och 7/30 dagar kan ibland ge samma träffantal.
+ 
 ## Socialt
 
 Offentliga YouTube-flöden från SHL (alla lag) och Färjestad BK (när FBK är valt) med publiceringstid, förhandsbild och visningsantal när angivet. Prioriteras efter lagrelevans, senaste veckan och visningar. Båda kanalerna provhämtades (15 videoinlägg vardera). YouTube-fel 153 (saknad Referer) åtgärdas genom sidans och spelarens referrer-policy strict-origin-when-cross-origin. Uppspelningen avbryts inte längre av den periodiska förnyelsen av socialvyn. Vissa klipp blockerar ändå inbäddning; använd då länken till YouTube. Inga Instagram-/Facebook-gruppinlägg hämtas; godkänd åtkomst till sådana flöden saknas.
 
 ## Matchodds – viktigt
 
-På den befintliga produktionsservern version 5.3 kontrollerades /api/health: oddsConfigured:false. /api/odds svarade configured:false. Det innebär att Worker inte fick någon nyckel, inte att nyckeln har bevisats ogiltig.
+Användarens test av version 5.5 visar att direktnyckeln godkänns men att leverantören returnerar 0 SHL-matcher med odds. Detta är inte samma sak som en ogiltig nyckel. Version 5.7.1 skiljer mellan lista över tillgängliga matcher, förekomst av verkliga odds och återstående API-krediter.
 
 I Cloudflare: Workers & Pages → shl-insider → Settings → Variables and Secrets (inte Builds → Variables and secrets) → Add. Välj Secret, ange variabelnamn ODDS_API_KEY och själva nyckeln från The Odds API som värde. Välj Deploy. Lägg aldrig nyckeln i GitHub eller i en skärmbild.
 
@@ -32,6 +35,24 @@ NYTT: På Hem, välj Anslut oddsnyckel, eller Anpassa → Anslutningar → Match
 
 Konfigurationen har keep_vars:true så tidigare dashboard-variabler inte tas bort vid GitHub-deploy. Servern accepterar ODDS_API_KEY samt THE_ODDS_API_KEY, ODDSAPI_KEY och ODDS_KEY. Den rekommenderade variabeln är ODDS_API_KEY. /api/health visar oddsConfigured och namnet på hittad binding (aldrig värdet). När oddsConfigured:true, testa Matchodds via Anpassa. Om 401/403 visas: kontrollera nyckeln och åtkomsten hos leverantören. Om inga odds returneras kan SHL-marknaden sakna aktuella odds. Nyckeln måste fortfarande läggas in på rätt Worker. Oddsen hämtas från leverantören, kan vara fördröjda och kan förbruka API-kvot.
 
+### Diagnostik och reservleverantör i 5.7.1
+
+Öppna Anpassa → Anslutningar, anslut nyckeln om det behövs och välj Diagnostisera Europa. Om inga odds levereras hämtar appen även leverantörens matchlista och sportstatus. Om Europa saknar odds kan du manuellt välja Prova Storbritannien (kan använda 1 kredit vid träff). Enligt leverantörens dokumentation är /events och /sports kostnadsfria; /odds förbrukar normalt en kredit per region och marknad som returnerar odds. Appen visar bara verkliga vinnarodds; den visar aldrig siffror som inte har levererats. Övriga SHL-matcher med odds visas separat när favoritlaget saknar priser. Inga odds kan garanteras, inte heller realtidsuppdatering. https://the-odds-api.com/liveapi/guides/v4/
+
+### Nytt – OddsPapi som reserv
+
+The Odds API används först. När den inte levererar några odds försöker appen automatiskt med OddsPapi, om en nyckel är ansluten. Du kan välja båda nycklarna direkt i appen under Anpassa → Anslutningar, eller lägga in dem permanent i Cloudflare som separata hemligheter (typ Secret):
+
+- ODDS_API_KEY = din The Odds API-nyckel
+- ODDSPAPI_API_KEY = din OddsPapi-nyckel
+
+På uttrycklig begäran har båda nycklarna bäddats in på serversidan i worker.js för den befintliga domänen shl-insider.derrickswe385.workers.dev. Inga manuella anslutningar krävs för den domänen. Cloudflare-hemligheter har företräde vid framtida rotation. Nycklarna ingår i källkoden, inte i HTML eller i API-svaret. Gör repositoryt privat innan uppladdning. Om den här koden läggs ut offentligt kan alla läsa nycklarna och förbruka din kvot; borttagning i en senare commit rensar inte historiken. Också den publika Worker-rutten kan belastas av andra; en privat repo är inte autentisering av appen. Vid test av OddsPapi:s fixtures-endpoint godkändes även CORS.
+
+OddsPapi använder den svenska ligans turnerings-ID 261 och en matchlista två veckor framåt. Bara matcher som leverantören markerar med odds kontrolleras; maximalt sex oddsbrädor från närmaste matcher per hämtning. Marknaderna Winner (inklusive förlängning/straffar, ID 151) och Regular Time Result (1–X–2, ID 153) hålls isär. Inaktiva eller ofullständiga marknader visas inte. ID:n och utfallsnummer har verifierats via leverantörens faktiska marknadskatalog. OddsPapi:s gratisplan har 250 anrop per månad och odds före match, inte liveodds. Reservhämtningen sparas i 24 timmar per servercache/flik; en full hämtning använder som mest sju anrop. Flera cacheplatser, omstarter, privata flikar och manuella nyckeltester kan förbruka mer. Vid offentlig drift behöver en central cache eller kvotbegränsning införas. Använd inte detta som en obegränsad publikt åtkomlig oddstjänst med privat nyckel.
+
+https://oddspapi.io/en/docs
+https://oddspapi.io/en/pricing
+
 ## Bildkrediter
 
 - Välkomstfoto: “Färjestad BK vs Brynäs IF.jpg” av Bene Riobó, 19 september 2015, Wikimedia Commons, CC BY-SA 4.0. WebP-konverterad; visas med toning och beskärning i gränssnittet. https://commons.wikimedia.org/wiki/File:F%C3%A4rjestad_BK_vs_Bryn%C3%A4s_IF.jpg
@@ -42,9 +63,8 @@ Konfigurationen har keep_vars:true så tidigare dashboard-variabler inte tas bor
 
 ## Test
 
-npm test (Node 22+ rekommenderas) kör 14 automatiska tester utan API-nyckel. Tester verifierar nyhets- och socialflödesrutter, sök- och bevakningsfilter, oddsdiagnostik, statistikparser, bilder, version och JavaScript-syntax. Därutöver provhämtades 14 officiella klubbflöden med 50 poster vardera, SHL 50, HockeyNews 20, Sportbladet 39 och två YouTube-flöden med 15 poster vardera. Alla 19 svar testades genom Worker-rutterna lokalt med de sparade svaren. Ingen riktig nyckel testades; version 5.5 är inte live ännu. Full visuell webbläsartestning kunde inte göras här. Källor kan blockera Cloudflare eller ändras i framtiden.
+npm test (Node 22+ rekommenderas) kör 21 automatiska tester utan API-nyckel. Samtliga 21 godkändes. De omfattar bland annat statistikparser, Worker-rutter, version, nyhetsfiltrering, felaktiga nyhetsträffar i användarens skärmbilder, tidsperioder, oddsdiagnos, automatisk reservväxling, marknadsformat, inaktiva priser, cache, direktnyckel och YouTube-konfiguration.
 
+Provhämtning 21 december 2026 inför version 5.6: 155 nyhetsposter från SHL, Brynäs, SVT och nyhetsindex (Google och Bing) testades med den faktiska söklogiken. Alla fyra orelaterade skaderubriker i skärmbilden filtrerades bort. Den logiken är oförändrad i 5.7.1.
 
-### 5.5 kontroll med aktuella källsvar
-
-Provhämtning 21 december 2026: HockeyNews arkivsökning för Färjestad värvar och Linus Johansson gav publicerade artiklar; Google och Bing RSS-sökningar svarade med aktuella träffar. Med sparade verkliga provsvar gav Färjestad BK + nya förvärv 1 träff för 7 dagar och 8 för 30 dagar. Siffrorna avser testunderlaget, inte garanti för samma träffantal i produktion. YouTube-header och iframe verifierades i koden, inte faktisk uppspelning. Odds direktanrop testades med simulerat korrekt svar och verkligt ogiltigt nyckelsvar, inte användarens nyckel. Hemsideslayout, lagstatistik och bilder behålls.
+I version 5.7.1 har Worker-rutten /api/odds dessutom testats lokalt med giltig OddsPapi-nyckel: HTTP 200, 25 kommande SHL-matcher, 0 markerade med odds, 0 matchodds och inget anslutningsfel. Marknadskatalogens faktiska utfalls-ID 151/152 och 153/154/155 verifierades. Visning av odds med priser testades med simulerade svar, eftersom verkliga SHL-priser saknades i källsvaret. Den nya versionens produktionsmiljö har inte testats eller uppdaterats. Bilder, layout, statistik och YouTube-inställningar är bevarade. Du kan uppgradera direkt från 5.5 eller tidigare utan att installera 5.6 först.
