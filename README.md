@@ -1,11 +1,16 @@
-# SHL Insider 6.2 · GitHub
+# SHL Insider 6.3 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in de sju filerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 6.2 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 6.3 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
+
+## Nytt i 6.3
+- Gemensamt forum per lag med SQLite Durable Objects. Behåll FORUM och migreringen i wrangler.jsonc. Smeknamn är offentliga och overifierade. En säker kaka i 180 dagar styr röster och radering. Ett byte av webbläsare ger ny identitet. Tre anmälningar döljer ett inlägg. Varje rum behåller högst 50 frågor med högst 50 svar per fråga.
+- Matchband med odds per lagpar och starttid, lagfärgat matchcenter samt pausbara YouTube-rubriker.
+- Ett sökfält på Hem med längre svar. Workers AI har delad daglig kvot.
 
 ## Nytt i 6.2
 - Laget visar femmorna på en rink. Tryck på ett tröjnummer för att öppna säsongsstatistiken. Anpassa visar inga anslutningsinställningar.
@@ -14,7 +19,7 @@ Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i
 - Startsidan har AI-sök för valt lag. Frågor skickas till Cloudflare Workers AI med underlag från klubbarkivet och Swehockey. Kontrollera svaren mot källorna. Nyheter och bevakningar finns under Nyheter och Anpassa.
 - Matchodds visar ett spelbolag åt gången med möjlighet att jämföra. 1 X 2 och tvåvägsodds visas separat. Serverodds hämtas ungefär var femte minut när startsidan är synlig. Priser kan vara fördröjda. Ändringspilar avser tidigare visat pris i samma flik.
 - Öppna matchbandet med pilarna eller svep. Välj match för detaljer.
-- Nyheter visar Hockeybladet med fem artiklar per sida. AI-analys och webbsökning finns under ämnesknapparna. Vid tomt modellsvar försöker appen med ytterligare en modell. Utdrag vid modellfel märks separat.
+- Nyheter visar Hockeybladet. Sök och analys finns på Hem.
 - Laget visar publicerade femmor, spelarkort och nio valbara topplistor. Spelare hämtas ur Swehockeys grundseriestatistik 2026/27. Historiken avser SHL 2025/26 där namnet matchar. Namndubbletter kan ge fel och historiken täcker inte hela karriären. Matchuppställningar kräver en publicerad matchrapport.
 - Kontrollera /api/health efter publicering. workersAI gäller anslutningen till Cloudflare. aiConfigured gäller separat OpenAI-sökning. oddsConfigured visar om någon oddsnyckel finns. oddsBinding visar namnet för The Odds API och oddsPapiConfigured gäller OddsPapi. Bekräfta resultat i appen eftersom status bara visar om inställningar finns.
 - Spara nycklar i den aktiva Workerns inställningar, inte under Builds. Välj Secret, ange namn och värde separat och publicera ändringen med Deploy. Nycklar behövs bara för respektive tjänst.
@@ -25,14 +30,14 @@ Nästa match använder ordinarie hemmaarena. Kontrollera spelplats och starttid 
 
 Prognos för arenans område från Open-Meteo (https://open-meteo.com/, CC BY 4.0, kontrollera villkor vid kommersiell drift), reserv MET Norway (https://api.met.no/doc/License, CC BY 4.0). Närmaste prognos visas med klockslag, upp till tre timmars avvikelse för MET. Trafikverkets karta öppnas separat för aktuellt väglag. Resvägen öppnas i Google Maps.
 
-Nyheter → välj period och ämne i AI-rutan → Analysera klubbens nyheter. Workers AI använder ett urval av högst åtta klubbnyheter, med separat ämnesval från fritextsökningen. Resultatet kan innehålla fel. Länkar till underlaget visas. AI körs först vid klick, kontots gratiskvot gäller och användning utöver kvoten kan debiteras på betalplan. Skydda appen med Cloudflare Access om du vill begränsa andras åtkomst till din kvot. Den separata webbsökningen med OpenAI kräver OPENAI_API_KEY och AI_ACCESS_TOKEN (egen lång slumpmässig kod) som Secrets i Workers → Settings → Variables and Secrets. Ange endast åtkomstkoden i appen.
+Hem → skriv en fråga om valt lag. Källor finns i svarsrutan. Om modellen saknar stöd visas i stället utdrag ur källorna.
 
 Socialt → Instagram använder Meta Business Discovery. För automatisk hämtning behövs ett behörigt professionellt konto, Facebook Login med nödvändiga rättigheter och Cloudflare Secrets IG_TOKEN samt IG_USER_ID (numeriskt Instagram-konto-ID). IG_VERSION är valfri, standard v24.0. Kontonamn i TEAMS kan behöva justeras. Endast offentliga poster med synligt antal över 100 inom 30 dagar, högst fem av de senaste 40, visas. Utan behörighet visas en profillänk. Meta har inte liveverifierats.
 
 Matchodds använder The Odds API och OddsPapi som tidigare. Nyckelstatus visas separat från priser. Inga odds konstrueras. The Odds API gav odds på sex SHL-matcher vid testet. Tillgången varierar. Samma region kan återanvända ett svar i fem minuter per Worker-instans. Cachning garanterar ingen kostnadsgräns.
 
 ## Verifiering
-Kör npm test med Node 22+. 36 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Workers AI och The Odds API testades på den publicerade appen. Separat OpenAI-sökning och Instagram har inte verifierats.
+Kör npm test med Node 24+. 38 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Workers AI och The Odds API testades på den publicerade appen. Separat OpenAI-sökning och Instagram har inte verifierats.
 
 ## Bildkrediter
 
