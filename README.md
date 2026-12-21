@@ -1,11 +1,16 @@
-# SHL Insider 6.3 · GitHub
+# SHL Insider 6.4 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in de sju filerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 6.3 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 6.4 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
+
+## Nytt i 6.4
+- Hem har en chatt som skickar de senaste tre turerna till Workers AI. Historiken rensas vid sidbyte eller Ny chatt. Skicka inte personuppgifter.
+- Socialt visar ett telegram med offentliga textinlägg från Bluesky och Mastodon från senaste tre veckorna. Nyheter söker även i Google Nyheter utan fritext samt i Radiosporten, Hockeyresultat, Hockeybladet.nu, VF och NWT när flödena svarar.
+- Forumets frågor kan sorteras i sex ämnen. Äldre inlägg ligger i Allmänt. Odds visar tecken och pris på separata rader.
 
 ## Nytt i 6.3
 - Gemensamt forum per lag med SQLite Durable Objects. Behåll FORUM och migreringen i wrangler.jsonc. Smeknamn är offentliga och overifierade. En säker kaka i 180 dagar styr röster och radering. Ett byte av webbläsare ger ny identitet. Tre anmälningar döljer ett inlägg. Varje rum behåller högst 50 frågor med högst 50 svar per fråga.
@@ -37,7 +42,7 @@ Socialt → Instagram använder Meta Business Discovery. För automatisk hämtni
 Matchodds använder The Odds API och OddsPapi som tidigare. Nyckelstatus visas separat från priser. Inga odds konstrueras. The Odds API gav odds på sex SHL-matcher vid testet. Tillgången varierar. Samma region kan återanvända ett svar i fem minuter per Worker-instans. Cachning garanterar ingen kostnadsgräns.
 
 ## Verifiering
-Kör npm test med Node 24+. 39 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Workers AI och The Odds API testades på den publicerade appen. Separat OpenAI-sökning och Instagram har inte verifierats.
+Kör npm test med Node 24+. 41 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Workers AI och The Odds API testades på den publicerade appen. Separat OpenAI-sökning och Instagram har inte verifierats.
 
 ## Bildkrediter
 
