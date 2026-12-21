@@ -1,11 +1,16 @@
-# SHL Insider 6.6 · GitHub
+# SHL Insider 6.7 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in de sju filerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 6.6 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 6.7 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
+
+## Nytt i 6.7
+Forumet har 401 valbara spelartröjor från Swehockeys grundserie 2026/27, urval den 21 december. Tidigare inlägg behåller sin avatar. Matchcenter visar klubbmärken och färgmarkerade resultat. Anpassa har egna linjeikoner.
+
+Telegrammet redovisar varje Meta-källa separat. För Facebook används numeriskt sid-id i FB_PAGE_FBK per klubb, med FRO, VAX och OHK för klubbar med diakritiska tecken. Inget lösenord eller token i GitHub. Behörighet till egna sidor ger inte automatiskt åtkomst till klubbarnas sidor.
 
 ## Nytt i 6.6
 - Matchbandet syns bara på Hem. Matchcenter visar kommande matcher och tidigare resultat i utökbara listor. Vald flik får en puckmarkering.
@@ -52,7 +57,7 @@ Socialt → Instagram använder Meta Business Discovery. För automatisk hämtni
 Matchodds använder The Odds API och OddsPapi som tidigare. Nyckelstatus visas separat från priser. Inga odds konstrueras. The Odds API gav odds på sex SHL-matcher vid testet. Tillgången varierar. Samma region kan återanvända ett svar i fem minuter per Worker-instans. Cachning garanterar ingen kostnadsgräns.
 
 ## Verifiering
-Kör npm test med Node 24+. 48 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Workers AI och The Odds API testades på den publicerade appen. Separat OpenAI-sökning och Instagram har inte verifierats.
+Kör npm test med Node 24+. 50 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Workers AI och The Odds API testades på den publicerade appen. Separat OpenAI-sökning och Instagram har inte verifierats.
 
 ## Bildkrediter
 
