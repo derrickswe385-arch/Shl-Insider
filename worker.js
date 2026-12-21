@@ -1,3 +1,15 @@
+export function formSummary(games,team,n){
+ const recent=games.filter(g=>Number.isInteger(g.hs)&&Number.isInteger(g.as)&&Date.parse(g.date)<Date.now()&&[g.home.name,g.away.name].includes(team)).slice(-n).reverse()
+ if(!recent.length)return ''
+ let goals=0,against=0,wins=0,losses=0
+ const lines=recent.map(g=>{
+ const [a,b]=g.home.name===team?[g.hs,g.as]:[g.as,g.hs]
+ goals+=a;against+=b;wins+=Number(a>b);losses+=Number(b>a)
+ return new Date(g.date).toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm',day:'numeric',month:'short'})+' · '+g.home.name+' – '+g.away.name+' '+g.hs+'–'+g.as
+ })
+ return team+' · Senaste '+recent.length+'\nVinster '+wins+' · Förluster '+losses+' · Mål '+goals+'–'+against+'\n\n'+lines.join('\n')
+}
+
 const json = (v,status=200) => Response.json(v,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 function n(v){if(v&&typeof v==="object")v=v.value??v.raw??v.formatted;if(v===null||v===undefined||v==="")return null;const t=Number(String(v).replace("%","").replace(",","."));return Number.isFinite(t)?t:null}
 const SWE = "https://stats.swehockey.se/";
@@ -242,7 +254,9 @@ async function ask61(request,env){
  if(old&&Date.now()-old.at<300000)return json(old.data)
  const season=currentSeason(),id=GROUPS[season],sources=[]
  const add=(title,url,detail)=>sources.push({title,url,detail})
- const match=/senaste nytt|match|möter|möts|spelar|resultat|form|vann|förlor|hemma|borta|nästa|senast/i.test(q)
+ const formQuery=/(?:\bform(?:en|kurva|kurvan)?\b|senaste (?:\d+ |fem |tre |tio )?match(?:erna|er)\b)/i.test(q)&&!/skad|intervju|värv|nästa match|spelare/i.test(q)
+ let formText=''
+ const match=formQuery||/senaste nytt|match|möter|möts|spelar|resultat|form|vann|förlor|hemma|borta|nästa|senast/i.test(q)
  const table=/senaste nytt|tabell|ligger|ställning|placering|powerplay|boxplay|målskillnad|form|poäng/i.test(q)
  const stats=/senaste nytt|spelare|mål|poäng|assist|skott|räddning|trupp|bäst/i.test(q)
  const term=/skad|frånvar|saknas/i.test(q)?'skador':/värv|nyförvärv|nyförv|övergång|nya spelare/i.test(q)?'transfer':/intervju/i.test(q)?'intervjuer':'nyheter'
@@ -251,6 +265,11 @@ async function ask61(request,env){
  await Promise.allSettled([
  async()=>{if(!match)return
  let games=readSchedule(await swePage('ScheduleAndResults/Schedule',season)).filter(g=>[g.home.name,g.away.name].includes(team)).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date))
+ if(formQuery){
+ const n=Math.min(10,Number(q.match(/senaste (\d+)/i)?.[1])||(/senaste tre/i.test(q)?3:/senaste tio/i.test(q)?10:5))
+ formText=formSummary(games,team,n)
+ if(formText)add('Swehockey · Matcher',SWE+'ScheduleAndResults/Schedule/'+id,formText)
+ return}
  let selected=[...games.filter(g=>g.hs!=null&&Date.parse(g.date)<Date.now()).slice(-5),...games.filter(g=>Date.parse(g.date)>Date.now()).slice(0,5)]
  if(/nästa|nästkommande/i.test(q))selected=selected.filter(g=>Date.parse(g.date)>Date.now()).slice(0,1)
  if(selected.length)add('Swehockey · Matcher',SWE+'ScheduleAndResults/Schedule/'+id,selected.map(g=>new Date(g.date).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm'})+' '+g.home.name+' – '+g.away.name+' '+(g.hs==null?'kommande':g.hs+'–'+g.as)).join('\n'))},
@@ -264,13 +283,15 @@ async function ask61(request,env){
  let metric=/assist/i.test(q)?'assists':/skott/i.test(q)?'shots':/mål/i.test(q)?'goals':'points'
  let top=named.length?named:playersNow.filter(x=>/räddning|målvakt/i.test(q)?x.pos==='GK':x.pos!=='GK').sort((a,b)=>Number(b[metric])-Number(a[metric])).slice(0,6)
  if(top.length)add('Swehockey · Spelarstatistik',SWE+path,top.map(x=>x.name+' · '+x.gp+' matcher · '+(x.pos==='GK'?x.sv+' % räddningar':x.goals+' mål, '+x.assists+' assist, '+x.points+' poäng, '+x.shots+' skott')).join('\n'))},
- async()=>{if(term==='nyheter'&&(/nästa match|poängligan|flest poäng|i tabellen/i.test(q)))return;let u=new URL('https://local/');u.search=new URLSearchParams({team,topic:term,days:/90 dagar/.test(q)?'90':/7 dagar/.test(q)?'7':'30'})
+ async()=>{if(formQuery)return;if(term==='nyheter'&&(/nästa match|poängligan|flest poäng|i tabellen/i.test(q)))return;let u=new URL('https://local/');u.search=new URLSearchParams({team,topic:term,days:/90 dagar/.test(q)?'90':/7 dagar/.test(q)?'7':'30'})
  let items=(await (await clubArchive(u)).json()).items
  for(let x of items){let t=x.title+' '+x.description;x.score=words.reduce((n,w)=>n+Number(t.toLowerCase().includes(w)),0)
  if(term!=='nyheter'&&(x.verifiedTopic===term||(term==='skador'?/skad|hjärnskakning/i:term==='transfer'?/värv|klar för|kontrakter/i:/intervju|presskonferens/i).test(t)))x.score+=10}
  let filtered=items.filter(x=>term==='nyheter'?(!words.length||x.score>0):x.score>=10).sort((a,b)=>b.score-a.score||Date.parse(b.date)-Date.parse(a.date))
  for(let a of filtered.slice(0,5))add(a.title,a.url,a.date.slice(0,10)+' · '+a.description.slice(0,440))}
  ].map(f=>f().catch(()=>failures++)))
+ if(formQuery)return formText?json({fact:true,label:'Formkurva',answer:formText+' ['+(sources.findIndex(x=>x.title==='Swehockey · Matcher')+1)+']',sources}):json({error:'Inga spelade matcher kunde hämtas.'},404)
+ sources.sort((a,b)=>Number(b.title.startsWith('Swehockey ·'))-Number(a.title.startsWith('Swehockey ·')))
  if(!sources.length)return json({error:failures?'Källor kunde inte nås. Försök igen.':'Inga säkra uppgifter för '+team+'. Prova ett spelarnamn eller en annan fråga.'},404)
  if(/nästa match|nästkommande match/i.test(q)&&sources.length===1&&sources[0].title==='Swehockey · Matcher'&&sources[0].detail.endsWith('kommande')){
  const line=sources[0].detail

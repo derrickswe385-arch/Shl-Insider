@@ -178,3 +178,8 @@ test('Matchband kopplar rätt lagpar och starttid',async()=>{
  assert.equal(match(g,[{...o,home_team:'B'}]),undefined);assert.equal(match(g,[{...o,commence_time:'2026-12-27T17:00:00Z'}]),undefined);assert.equal(match(g,[o]),o)
  assert.ok(!h.includes('AI kunde inte ge ett säkert svar'))
 })
+test('Form räknar med bortalagets perspektiv och hoppar över ospelade matcher',async()=>{
+ const {formSummary}=await import('./worker.js')
+ const g={date:'2020-01-01',home:{name:'A'},away:{name:'B'},hs:5,as:1}
+ assert.match(formSummary([g,{...g,hs:0,as:3},{...g,hs:null,as:null}],'B',5),/Vinster 1 · Förluster 1 · Mål 4–5/)
+})
