@@ -1,13 +1,16 @@
-# SHL Insider 6.1 · GitHub
+# SHL Insider 6.2 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in de sju filerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 6.1 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 6.2 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
 
-## Nytt i 6.1
+## Nytt i 6.2
+- Laget visar femmorna på en rink. Tryck på ett tröjnummer för att öppna säsongsstatistiken. Anpassa visar inga anslutningsinställningar.
+- Ett tryck på en prissiffra visar källan och en länk till Svenska Spels SHL-sida. Inga spel eller förval skickas. Länken överför inga API-nycklar.
+- Tätare uppdatering av serverodds från The Odds API sker när någon match är inom tidsfönstret 15 minuter före till 3 timmar och 15 minuter efter utsatt start. Matchstatus är inte bekräftad. Varje kontroll kan dra API-krediter.
 - Startsidan har AI-sök för valt lag. Frågor skickas till Cloudflare Workers AI med underlag från klubbarkivet och Swehockey. Kontrollera svaren mot källorna. Nyheter och bevakningar finns under Nyheter och Anpassa.
 - Matchodds visar ett spelbolag åt gången med möjlighet att jämföra. 1 X 2 och tvåvägsodds visas separat. Serverodds hämtas ungefär var femte minut när startsidan är synlig. Priser kan vara fördröjda. Ändringspilar avser tidigare visat pris i samma flik.
 - Öppna matchbandet med pilarna eller svep. Välj match för detaljer.
@@ -29,7 +32,7 @@ Socialt → Instagram använder Meta Business Discovery. För automatisk hämtni
 Matchodds använder The Odds API och OddsPapi som tidigare. Nyckelstatus visas separat från priser. Inga odds konstrueras. The Odds API gav odds på sex SHL-matcher vid testet. Tillgången varierar. Samma region kan återanvända ett svar i fem minuter per Worker-instans. Cachning garanterar ingen kostnadsgräns.
 
 ## Verifiering
-Kör npm test med Node 22+. 34 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Workers AI och The Odds API testades på den publicerade appen. Separat OpenAI-sökning och Instagram har inte verifierats.
+Kör npm test med Node 22+. 36 automatiska tester godkända lokalt. Mobiltest i Chromium med simulerade API-svar. MET Norway levererade ett verkligt prognossvar. Workers AI och The Odds API testades på den publicerade appen. Separat OpenAI-sökning och Instagram har inte verifierats.
 
 ## Bildkrediter
 
