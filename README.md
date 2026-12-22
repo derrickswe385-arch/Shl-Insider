@@ -1,4 +1,4 @@
-# SHL Insider 6.7 · GitHub
+# SHL Insider 6.8 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
@@ -67,3 +67,6 @@ Kör npm test med Node 24+. 50 automatiska tester godkända lokalt. Mobiltest i 
 - Klubbmärken hämtas från SHL:s officiella Sportality-CDN för att identifiera respektive lag; märkena tillhör respektive rättighetshavare. Inofficiell app, inget samarbete med SHL. Kontrollera rättigheter innan offentlig kommersiell distribution.
 - Lagintroduktionen är en egen design och animeras vid start; kan hoppas över och respekterar inställning för minskad rörelse.
 
+
+## 6.8
+Forumet har lagvisa trådar, populära svar och hockeyavatarer. Offentliga Instagramtips sparas i respektive lags forum i upp till 30 dagar. Röster gäller i appen. Bevakningar jämför nyhetsflöden på enheten medan appen är öppen och vid återkomst. Första hämtningen skapar en jämförelsegrund. Webbläsarnotiser kräver aktivt medgivande. Inga privata konton eller meddelanden hämtas.
