@@ -68,14 +68,14 @@ const privacy717=[
  ['Det här är preliminär integritetsinformation','SHL Insider är en inofficiell hockeytjänst under utveckling. Fullständig integritetspolicy, ansvarig kontaktadress och slutliga lagringstider kompletteras och verifieras före butikslansering.'],
  ['Inställningar på din enhet','Valt lag, tema, bevakningar, lokala sök- och appinställningar samt regelgodkännande sparas i webbläsaren. Du kan rensa lokala uppgifter i webbläsaren, men då kan åtkomst till en gästprofil och dess egna inlägg gå förlorad.'],
  ['Forum och säkerhet','Gästforumet använder en säker teknisk identitetskaka och sparar smeknamn, inlägg, grupptillhörighet, röster, anmälningar och blockeringar hos tjänsten. Tekniska begränsningar används för att motverka missbruk. Inlägg kan vara offentliga.'],
- ['Konto med e-post','E-postkonton förbereds med Firebase Authentication. När funktionen är aktiverad hanterar Firebase e-post, lösenord och verifiering. Appen lagrar inte lösenord i sin forumdatabas. Konton är ännu inte aktiverade i den publicerade prototypen.'],
+ ['Konto med e-post','E-postkonton förbereds med Firebase Authentication. När funktionen är aktiverad hanterar Firebase e-post, lösenord och verifiering. Appen lagrar inte lösenord i sin forumdatabas. Konton öppnas först i ett begränsat testläge för en godkänd testadress. Innan allmän registrering aktiveras publiceras fullständig kontaktinformation.'],
  ['AI och externa källor','Frågor och begränsad konversationshistorik behandlas på servern för att ge hockeyrelaterade svar. Lägg inte in känsliga personuppgifter. När externa artikelsidor, videor, poddar eller logotyper laddas kan externa leverantörer ta emot tekniska anslutningsuppgifter enligt sina egna villkor.'],
  ['Radering','Du kan radera egna foruminlägg i forumet. Se sidan Radera konto för den förberedda kontofunktionen. Att avsluta en gästprofil innebär inte automatiskt att tidigare inlägg tas bort.']
 ];
 const deletion717=[
  ['Om du har ett verifierat konto','Öppna Mitt konto i webbläsaren, logga in och välj Radera mitt konto. Bekräfta med lösenordet. Åtgärden tar bort kontot och dess egna forumdata, inklusive trådar du startat och svaren i dem. Åtgärden går inte att ångra.'],
  ['Om du använder gästprofil','Radera först egna inlägg och annonser via forumet. Om du avslutar gästprofilen eller rensar kakorna kan du förlora möjligheten att komma åt dina tidigare inlägg.'],
- ['Status','E-postkonton är förberedda men inte aktiverade ännu. En separat offentlig kontaktadress för integritetsärenden och hjälp med radering tillkommer före lansering.']
+ ['Status','E-postkonton är förberedda för en begränsad testperiod. Om du har ett verifierat testkonto kan du radera det från Mitt konto. En separat offentlig kontaktadress för integritetsärenden och hjälp med radering tillkommer före lansering.']
 ];
 export function launchPage717(path){
  const pages={'/forumregler':['Forumregler',rules717,''], '/integritet':['Integritetsinformation',privacy717,'<p><a href="/radera-konto">Information om radering</a></p>'], '/radera-konto':['Radera konto',deletion717,'<p><a href="/#konto">Öppna Mitt konto</a></p><p><a href="/#forum">Öppna forumet</a></p>']};

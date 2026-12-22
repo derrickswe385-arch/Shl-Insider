@@ -11,10 +11,10 @@ const schedule='<title>SHL | stats.swehockey.se</title>'+Array.from({length:14},
 test('14 lag och korrekt måldata',()=>{let a=readStanding(standing);assert.equal(a.length,14);assert.equal(a[0].gf,20);assert.equal(a[0].p,15)});
 test('Matcher med datum som ärvs från föregående rad',()=>{let a=readSchedule(schedule);assert.equal(a.length,14);assert.equal(a[1].as,0);assert.equal(a[1].date,'2026-12-20T14:15:00.000Z')});
 test('Felaktig HTML får inte bli statistik',()=>{assert.throws(()=>readStanding('<html>'));assert.throws(()=>readSchedule('<html>'))});
-test('Startsidans JS och API utan oddsnyckel',async()=>{let r=await worker.fetch(req('/'));assert.equal(r.status,200);let h=await r.text();new Script(h.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(h.includes("Version 7.18"));assert.equal((await (await worker.fetch(req('/api/odds'))).json()).configured,false)});
+test('Startsidans JS och API utan oddsnyckel',async()=>{let r=await worker.fetch(req('/'));assert.equal(r.status,200);let h=await r.text();new Script(h.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(h.includes("Version 7.19"));assert.equal((await (await worker.fetch(req('/api/odds'))).json()).configured,false)});
 test('Serverns routes med kontrollerade svar',async()=>{let old=globalThis.fetch;globalThis.fetch=async u=>{let s=String(u);if(s.includes('/Standings/'))return new Response(standing);if(s.includes('/Schedule/'))return new Response(schedule);if(s.includes('/api/articles/rss'))return new Response('<rss><channel><item><title>Test</title></item></channel></rss>');return new Response('Blocked',{status:403})};try{let t=await worker.fetch(req('/api/table?season=2027'));assert.equal(t.status,200);assert.equal((await t.json()).rows.length,14);let g=await worker.fetch(req('/api/games?season=2027'));assert.equal((await g.json()).games.length,14);let n=await worker.fetch(req('/api/news?q=Test'));assert.match(await n.text(),/<title>Test<\/title>/)}finally{globalThis.fetch=old}});
 test('Oddsnyckel avvisad och lyckad anslutning utan läckage',async()=>{let old=globalThis.fetch;try{globalThis.fetch=async()=>new Response('private-secret',{status:401});let d=await (await worker.fetch(req('/api/odds'),{ODDS_API_KEY:'private-secret'})).json();assert.equal(d.configured,true);assert.match(d.error,/avvisade/);assert.doesNotMatch(JSON.stringify(d),/private-secret/);globalThis.fetch=async()=>Response.json([]);d=await (await worker.fetch(req('/api/odds'),{ODDS_API_KEY:'private-secret'})).json();assert.equal(d.configured,true);assert.deepEqual(d.games,[])}finally{globalThis.fetch=old}});
-test('Välkomstbild och version',async()=>{let r=await worker.fetch(req('/hero.webp'));assert.equal(r.headers.get('content-type'),'image/webp');let v=Buffer.from(await r.arrayBuffer());assert.equal(v.subarray(8,12).toString(),'WEBP');let h=await (await worker.fetch(req('/api/health'))).json();assert.equal(h.version,'7.18');assert.equal(h.oddsConfigured,false)});
+test('Välkomstbild och version',async()=>{let r=await worker.fetch(req('/hero.webp'));assert.equal(r.headers.get('content-type'),'image/webp');let v=Buffer.from(await r.arrayBuffer());assert.equal(v.subarray(8,12).toString(),'WEBP');let h=await (await worker.fetch(req('/api/health'))).json();assert.equal(h.version,'7.19');assert.equal(h.oddsConfigured,false)});
 test('Tillåtna klubbflöden, sociala flöden och felaktigt flöde',async()=>{let old=globalThis.fetch,urls=[];globalThis.fetch=async (u,o)=>{urls.push([String(u),o.cf.cacheTtl]);return new Response(String(u).includes('youtube')?'<feed><entry><title>Klipp</title></entry></feed>':'<rss version="2.0"><channel><item><title>Nyhet</title></item></channel></rss>')};try{let c=await worker.fetch(req('/api/news?feed=club&team='+encodeURIComponent('Färjestad BK')+'&fresh=1'));assert.equal(c.status,200);assert.deepEqual(urls[0],['https://www.farjestadbk.se/api/articles/rss',0]);assert.equal((await worker.fetch(req('/api/news?feed=club&team=bad'))).status,400);assert.equal((await worker.fetch(req('/api/social?feed=shl'))).status,200);globalThis.fetch=async()=>new Response('<html>error</html>');assert.equal((await worker.fetch(req('/api/news?feed=shl'))).status,502)}finally{globalThis.fetch=old}});
 test('Oddsnyckel läses även från tidigare vanliga variabelnamn',async()=>{let r=await worker.fetch(req('/api/health'),{THE_ODDS_API_KEY:'secret'});let d=await r.json();assert.equal(d.oddsConfigured,true);assert.equal(d.oddsBinding,'THE_ODDS_API_KEY');assert.doesNotMatch(JSON.stringify(d),/secret/)});
 test('Sökning och bevakning matchar text och lag, inte irrelevanta nyheter',async()=>{let h=await (await worker.fetch(req('/'))).text();let js=h.match(/<script>([\s\S]*?)<\/script>/)[1];let code=js.slice(js.indexOf('const CLUBS='),js.indexOf(';const defaultTeams='))+';'+js.slice(js.indexOf('function words('),js.indexOf('async function collectNews('));let f=new Script(code+';({matchesQuery,matchesTeam,selectNews})').runInNewContext();let date=new Date().toISOString(),a={title:'Färjestad värvar en ny forward',description:'Spelaren ansluter',date,url:'https://a.test'},b={title:'Malmö förlorade matchen',description:'',date,url:'https://b.test'},c={title:'Tränarna om lördagen',description:'',club:'Färjestad BK',date,url:'https://c.test'};assert.equal(f.matchesQuery(a,'nya spelare'),true);assert.equal(f.matchesQuery(b,'nya spelare'),false);assert.equal(f.matchesQuery(a,'Linus Johansson'),false);assert.equal(f.matchesTeam(c,'Färjestad BK'),true);assert.equal(f.selectNews([a,b,c],'Färjestad BK','nya spelare',7).length,1);assert.equal(f.selectNews([a,b,c],'Färjestad BK','Linus Johansson',7).length,0)});
@@ -480,7 +480,7 @@ test('7.9: tema, genvägar, nya flikar och matchinfo bevarar de ursprungliga fun
  const h=await (await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
  new Script(js);
  for(const key of ['theme79','homeShortcuts79','tickets79','brak79','outsider79','matchExtra79','shoot21','forum9','searchHome','wire21'])assert.ok(js.includes(key),key);
- assert.match(h,/data-theme79=dark/);assert.match(h,/Version 7\.18/);assert.match(js,/my\.tickster\.com\/sv\/account\/login/);
+ assert.match(h,/data-theme79=dark/);assert.match(h,/Version 7\.19/);assert.match(js,/my\.tickster\.com\/sv\/account\/login/);
  const route=js.slice(js.indexOf('function route22()'),js.indexOf('function nav22('));
  for(const name of ['Biljetter','Skitbraket','Outsider']){
  const loc={hash:'#'+name.toLowerCase(),search:''};assert.equal(Function('location','groupRoute22',route+';return route22()')(loc,()=>''),name);
@@ -594,7 +594,7 @@ test('7.12: verifierade konton delar samma forumsnamn och inlägg på olika enhe
   if(String(url).includes('accounts:delete')){deleted=true;return Response.json({})}
   throw Error('unexpected provider call');
  };
- const env={FIREBASE_API_KEY:'fake-test-key-123456789',FIREBASE_PROJECT_ID:project,FORUM:{idFromName:t=>t,get:t=>{
+ const env={FIREBASE_API_KEY:'fake-test-key-123456789',FIREBASE_PROJECT_ID:project,FIREBASE_PUBLIC_ACCOUNTS:'1',FORUM:{idFromName:t=>t,get:t=>{
   if(!rooms.has(t)){const db=new DatabaseSync(':memory:'),room=new HockeyForum({storage:{sql:{exec(q,...args){if(q.startsWith('CREATE'))return db.exec(q);return {toArray:()=>db.prepare(q).all(...args)}}}}});rooms.set(t,{db,fetch:(u,o)=>room.fetch(new Request(u,o))})}
   return rooms.get(t)
  }}};
@@ -840,4 +840,53 @@ test('7.18: moderator queue includes all clubs, filters, correct team for action
  assert.match(h,/Alla lag och grupper/);assert.match(h,/Öppna ärenden/);assert.match(h,/Häv avstängning/);
  assert.match(h,/request718\(item.club,item.ticket,decision,credential\)/);
  for(const team of [...teams,'Grupper'])assert.ok(h.includes(team),team);
+});
+
+test('7.19: konton stängda utan lanseringsval; pilot begränsar skapande, verifiering och sessioner',async()=>{
+ const {handleAccount712,accountMode712,identity712}=await import('./auth712.js');
+ const project='insider-test',email='pilot@example.test',other='other@example.test',password='test-password-123';
+ const providers=[],prev=globalThis.fetch;
+ const jwt=uid=>['e30',Buffer.from(JSON.stringify({aud:project,iss:'https://securetoken.google.com/'+project,sub:uid,exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),'test'].join('.');
+ let verified=false,mail=email;
+ const tok=jwt('uid'),ref='refresh-token';
+ const base={FIREBASE_API_KEY:'fake-test-key-123456789',FIREBASE_PROJECT_ID:project,FORUM:{idFromName:t=>t,get:()=>({fetch:async()=>new Response('ok')})}};
+ const env={...base,FIREBASE_PILOT_EMAIL:email};
+ const account=(config,action,fields={},cookie='')=>handleAccount712(new Request('https://example.test/api/account',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json',cookie},body:JSON.stringify({action,...fields})}),config,async()=>{});
+ globalThis.fetch=async (url,options)=>{
+  const endpoint=String(url).split('?')[0];providers.push(endpoint);
+  if(endpoint.endsWith('accounts:signUp')||endpoint.endsWith('accounts:signInWithPassword'))return Response.json({idToken:tok,refreshToken:ref});
+  if(endpoint.endsWith('accounts:lookup'))return Response.json({users:[{localId:'uid',email:mail,emailVerified:verified}]});
+  if(endpoint.endsWith('accounts:sendOobCode')){const b=JSON.parse(options.body);assert.ok(['VERIFY_EMAIL','PASSWORD_RESET'].includes(b.requestType));return Response.json({email})}
+  if(endpoint.endsWith('/v1/token'))return Response.json({id_token:tok,refresh_token:ref});
+  throw Error('unexpected provider call');
+ };
+ try{
+  assert.equal(accountMode712(base),'disabled');
+  assert.equal(accountMode712(env),'pilot');
+  assert.equal(accountMode712({...base,FIREBASE_PUBLIC_ACCOUNTS:'1'}),'public');
+  assert.deepEqual(await(await account(base,'session')).json(),{available:false,signedIn:false});
+  assert.deepEqual(await(await account(env,'session')).json(),{available:true,signedIn:false,pilot:true});
+  for(const action of ['signup','login','resend'])assert.equal((await account(env,action,{email:other,password})).status,403);
+  const x=await account(env,'reset',{email:other});assert.equal(x.status,200);
+  assert.equal(providers.length,0);
+  const signup=await account(env,'signup',{email,password});
+  assert.equal(signup.status,200);assert.equal(signup.headers.getSetCookie().length,0);
+  assert.ok(providers.some(u=>u.endsWith('accounts:signUp')));
+  assert.equal((await account(env,'login',{email,password})).status,403);
+  assert.equal((await account(env,'resend',{email,password})).status,200);
+  const reset=await account(env,'reset',{email});
+  assert.deepEqual(await reset.json(),await x.json());
+  verified=true;
+  const r=await account(env,'login',{email,password});assert.equal(r.status,200);
+  const cookies=r.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');
+  assert.deepEqual(await r.json(),{available:true,signedIn:true,pilot:true,email});
+  const refresh=await account(env,'session',{},'__Host-insiderRefresh='+ref);
+  assert.equal((await refresh.json()).signedIn,true);assert.equal(refresh.headers.getSetCookie().length,2);
+  assert.ok(providers.some(u=>u.endsWith('/v1/token')));
+  mail=other;
+  assert.equal((await(await account(env,'session',{},cookies)).json()).signedIn,false);
+  assert.equal((await identity712(new Request('https://example.test/api/forum',{headers:{cookie:cookies}}),env)).state,'expired');
+  const health=await(await worker.fetch(req('/api/health'),env)).json();
+  assert.equal(health.accountMode,'pilot');assert.doesNotMatch(JSON.stringify(health),/pilot@example/);
+ }finally{globalThis.fetch=prev}
 });

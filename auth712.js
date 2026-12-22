@@ -2,7 +2,12 @@
 // The Worker never persists a password or returns an authentication token to browser JavaScript.
 const ID='__Host-insiderId',REF='__Host-insiderRefresh';
 const state=(signedIn=false,extra={})=>({available:true,signedIn,...extra});
-export function accountConfigured712(env){return !!(env?.FORUM&&typeof env.FIREBASE_API_KEY==='string'&&env.FIREBASE_API_KEY.length>15&&typeof env.FIREBASE_PROJECT_ID==='string'&&/^[a-z0-9][a-z0-9-]{3,63}$/.test(env.FIREBASE_PROJECT_ID))}
+const emailValid712=email=>typeof email==='string'&&email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const public712=env=>env?.FIREBASE_PUBLIC_ACCOUNTS==='1';
+const pilotEmail712=env=>typeof env?.FIREBASE_PILOT_EMAIL==='string'?env.FIREBASE_PILOT_EMAIL.trim().toLowerCase():'';
+const allowed712=(env,email)=>public712(env)||(emailValid712(pilotEmail712(env))&&typeof email==='string'&&email.trim().toLowerCase()===pilotEmail712(env));
+export function accountConfigured712(env){return !!(env?.FORUM&&typeof env.FIREBASE_API_KEY==='string'&&env.FIREBASE_API_KEY.length>15&&typeof env.FIREBASE_PROJECT_ID==='string'&&/^[a-z0-9][a-z0-9-]{3,63}$/.test(env.FIREBASE_PROJECT_ID)&&(public712(env)||emailValid712(pilotEmail712(env))))}
+export function accountMode712(env){return accountConfigured712(env)?public712(env)?'public':'pilot':'disabled'}
 function cookies712(req){const values={};for(const part of (req.headers.get('cookie')||'').split(';')){const [key,...v]=part.trim().split('=');if(key===ID||key===REF)try{values[key]=decodeURIComponent(v.join('='))}catch{}}return values}
 function response(data,status=200,session=null){const headers=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});if(session!==null)for(const [key,value,age] of [[ID,session.id,3300],[REF,session.refresh,2592000]])headers.append('Set-Cookie',key+'='+encodeURIComponent(value||'')+'; Path=/; Max-Age='+(value?age:0)+'; Secure; HttpOnly; SameSite=Lax');return new Response(JSON.stringify(data),{status,headers})}
 class AuthError extends Error{constructor(code,status=400){super(code);this.code=code;this.status=status}}
@@ -21,7 +26,7 @@ async function verified(env,id){
  if(claim.aud!==project||claim.iss!=='https://securetoken.google.com/'+project||typeof claim.sub!=='string'||!claim.sub||!(claim.exp>now))return null;
  let data;try{data=await provider(env,'lookup',{idToken:id})}catch(e){if(e.status===400&&['INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_DISABLED','USER_NOT_FOUND','INVALID_USER_TOKEN','CREDENTIAL_TOO_OLD_LOGIN_AGAIN'].includes(e.code))return null;throw e}
  const user=data.users?.[0];
- if(!user?.emailVerified||user.disabled||user.localId!==claim.sub||typeof user.email!=='string')return null;
+ if(!user?.emailVerified||user.disabled||user.localId!==claim.sub||typeof user.email!=='string'||!allowed712(env,user.email))return null;
  return {state:'account',key:'firebase712:'+project+':'+user.localId,email:user.email,uid:user.localId}
 }
 export async function identity712(req,env){
@@ -52,20 +57,21 @@ export async function handleAccount712(req,env,purge){
  let p;try{const raw=await req.text();if(raw.length>4096)return response({error:'För lång begäran.'},413);p=JSON.parse(raw)}catch{return response({error:'Ogiltig begäran.'},400)}
  if(!p||!['session','logout','login','signup','reset','resend','delete'].includes(p.action))return response({error:'Okänd åtgärd.'},400);
  if(!accountConfigured712(env))return response({available:false,signedIn:false});
+ const accountState=(signedIn=false,extra={})=>state(signedIn,{...(!public712(env)?{pilot:true}:{}),...extra});
  try{
-  if(p.action==='logout')return response(state(),200,{});
+  if(p.action==='logout')return response(accountState(),200,{});
   if(p.action==='session'){
    const c=cookies712(req),user=await verified(env,c[ID]);
-   if(user&&(!c[REF]||claims(c[ID]).exp>Date.now()/1000+2400))return response(state(true,{email:user.email}));
+   if(user&&(!c[REF]||claims(c[ID]).exp>Date.now()/1000+2400))return response(accountState(true,{email:user.email}));
    if(c[REF]){
     try{
      const refreshed=await provider(env,'refresh',{grant_type:'refresh_token',refresh_token:c[REF]});
      const user=await verified(env,refreshed.id_token);
-     if(user&&typeof refreshed.refresh_token==='string')return response(state(true,{email:user.email}),200,{id:refreshed.id_token,refresh:refreshed.refresh_token});
-    }catch(e){if(user&&(e.status===503||e.status===429))return response(state(true,{email:user.email}));if(e.status===503||e.status===429)throw e}
+     if(user&&typeof refreshed.refresh_token==='string')return response(accountState(true,{email:user.email}),200,{id:refreshed.id_token,refresh:refreshed.refresh_token});
+    }catch(e){if(user&&(e.status===503||e.status===429))return response(accountState(true,{email:user.email}));if(e.status===503||e.status===429)throw e}
    }
-   if(user)return response(state(true,{email:user.email}));
-   return response(state(),200,c[ID]||c[REF]?{}:null)
+   if(user)return response(accountState(true,{email:user.email}));
+   return response(accountState(),200,c[ID]||c[REF]?{}:null)
   }
   if(p.action==='delete'){
    const current=await identity712(req,env);if(current.state!=='account')return response({error:'Logga in igen för att radera kontot.'},401);
@@ -75,23 +81,28 @@ export async function handleAccount712(req,env,purge){
    if(!user||user.key!==current.key)return response({error:'Kontot kunde inte bekräftas.'},403);
    await purge(user.key);
    await provider(env,'delete',{idToken:auth.idToken});
-   return response(state(false,{message:'Kontot har raderats.'}),200,{})
+   return response(accountState(false,{message:'Kontot har raderats.'}),200,{})
   }
   const email=typeof p.email==='string'?p.email.trim():'',password=p.password;
   if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||p.action!=='reset'&&(typeof password!=='string'||password.length<1||password.length>128||p.action==='signup'&&password.length<8))return response({error:'Kontrollera e-postadressen och lösenordet.'},400);
+  if(!allowed712(env,email)){
+   // In the private pilot, never contact Firebase for non-allowlisted addresses.
+   if(p.action==='reset')return response(accountState(false,{message:'Om ett konto är registrerat skickas ett mejl med instruktioner.'}));
+   return response({error:'Konton testas just nu och är inte öppna för allmänheten.'},403)
+  }
   await rate(env,req,email);
   if(p.action==='reset'){
    try{await provider(env,'sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.status===503||e.status===429||!['EMAIL_NOT_FOUND','USER_DISABLED','INVALID_EMAIL'].includes(e.code))throw e}
-   return response(state(false,{message:'Om ett konto är registrerat skickas ett mejl med instruktioner.'}))
+   return response(accountState(false,{message:'Om ett konto är registrerat skickas ett mejl med instruktioner.'}))
   }
   const auth=await provider(env,p.action==='signup'?'signUp':'signInWithPassword',{email,password,returnSecureToken:true});
   if(p.action==='signup'||p.action==='resend'){
    await provider(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken:auth.idToken});
-   return response(state(false,{message:'Kontrollera din e-post och bekräfta adressen. Logga sedan in.'}))
+   return response(accountState(false,{message:'Kontrollera din e-post och bekräfta adressen. Logga sedan in.'}))
   }
   const user=await verified(env,auth.idToken);
   if(!user)return response({error:'Bekräfta först din e-postadress. Du kan be om ett nytt verifieringsmejl.'},403);
   if(typeof auth.refreshToken!=='string'||!auth.refreshToken)throw new AuthError('SERVICE',503);
-  return response(state(true,{email:user.email}),200,{id:auth.idToken,refresh:auth.refreshToken})
+  return response(accountState(true,{email:user.email}),200,{id:auth.idToken,refresh:auth.refreshToken})
  }catch(e){return authFailure(e instanceof AuthError?e:new AuthError('SERVICE',503))}
 }

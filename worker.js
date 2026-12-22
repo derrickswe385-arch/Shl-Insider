@@ -14,7 +14,7 @@ import { moderatorPage718 } from './moderator718.js';
 import { BUDGET_ROOM718, budgetLedger718, reserve718, requireBudget718, BudgetError718, crossSite718 } from './safety718.js';
 import { shortcutCard713,credits713 } from './shortcutCards713.js';
 import { shortcutCard712 } from './shortcutCards712.js';
-import { accountConfigured712,accountHash712,identity712,handleAccount712 } from './auth712.js';
+import { accountConfigured712,accountMode712,accountHash712,identity712,handleAccount712 } from './auth712.js';
 export function pickTelegram(team,rows,now=Date.now()){
  const norm=t=>t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]/g,' '),seen=new Set(),out=[]
  const tags=NEWS_CLUBS[team][3].split('|').map(norm)
@@ -823,7 +823,7 @@ export default {async fetch(request,env={}){
  if(u.pathname==='/api/facebook'){const id=u.searchParams.get('club');if(!Object.hasOwn(TEAMS,id))return json({error:'Okänd klubb'},400);return await facebook11(env,id)}
  if(u.pathname==='/api/squad')return await squad(u.searchParams.get('team'));
  if(u.pathname==='/api/lines'){let id=u.searchParams.get('id');if(!/^\d{7}$/.test(id))return json({error:'Match-id saknas'},400);return json(lineups(await (await upstream(SWE+'Game/LineUps/'+id,600)).text()))}
- if(u.pathname==="/api/health")return json({version:"7.18",apiBudgetPersistent:!!env.FORUM,accountConfigured:accountConfigured712(env),season:currentSeason(),oddsConfigured:!!(keyBinding(env).key||env.ODDSPAPI_API_KEY),oddsBinding:keyBinding(env).name,oddsPapiConfigured:!!env.ODDSPAPI_API_KEY,workersAI:!!env.AI?.run,aiConfigured:!!(env.OPENAI_API_KEY&&env.AI_ACCESS_TOKEN)});
+ if(u.pathname==="/api/health")return json({version:"7.19",accountMode:accountMode712(env),apiBudgetPersistent:!!env.FORUM,accountConfigured:accountConfigured712(env),season:currentSeason(),oddsConfigured:!!(keyBinding(env).key||env.ODDSPAPI_API_KEY),oddsBinding:keyBinding(env).name,oddsPapiConfigured:!!env.ODDSPAPI_API_KEY,workersAI:!!env.AI?.run,aiConfigured:!!(env.OPENAI_API_KEY&&env.AI_ACCESS_TOKEN)});
  if(u.pathname==="/api/table")return json({season,source:"Svenska Ishockeyförbundet · Swehockey",updatedAt:new Date().toISOString(),rows:await sweTable(season)});
  if(u.pathname==="/api/games")return matchSchedule(request,season)
  const photo=u.pathname.match(/^\/ice19\/(\d{2})\.webp$/)

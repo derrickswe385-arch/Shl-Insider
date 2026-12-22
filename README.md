@@ -1,5 +1,8 @@
-# SHL Insider 7.18 · GitHub
+# SHL Insider 7.19 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
+
+## Nytt i 7.19
+- Firebase Authentication på gratisplan, privat pilotläge med en enda godkänd e-postadress. Inga nya betalplaner.
 
 ## Nytt i 7.18
 - /moderator visar öppna ärenden från alla klubbar och grupper eller ett valt lag, med sökning och statusfilter. Beslut skickas till rätt klubb. Redaktionens Hockeytelegram finns kvar (välj klubb först). Moderatornyckeln förvaras fortsatt endast i sidans fält medan man använder den. Aktiv tillsyn behöver bemannas och MODERATOR_SECRET konfigureras av ägaren.
@@ -40,7 +43,7 @@ Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i
 
 ### Aktivera riktiga konton (inte aktiverade från början)
 1. Skapa ett eget projekt i [Firebase Console](https://console.firebase.google.com/). Under Authentication → Sign-in method välj Email/Password. Konfigurera e-postmallarna, lösenordspolicy (minst 8 tecken) och skydd mot e-postuppräkning. Välj en lämplig projektdataplats och kontrollera egna personuppgiftsvillkor innan lansering.
-2. Spara projektets web API-nyckel som `FIREBASE_API_KEY` och projekt-ID som `FIREBASE_PROJECT_ID` i Cloudflare Worker → Settings → Variables and Secrets. Lägg dem inte i GitHub. Behåll FORUM-bindningen.
+2. Spara projektets web API-nyckel som `FIREBASE_API_KEY` och projekt-ID som `FIREBASE_PROJECT_ID` i Cloudflare Worker → Settings → Variables and Secrets. Lägg dem inte i GitHub. Behåll FORUM-bindningen. Spara godkänd testadress som hemlig variabel `FIREBASE_PILOT_EMAIL`; utan den eller uttrycklig `FIREBASE_PUBLIC_ACCOUNTS=1` förblir medlemskapet stängt. Öppna inte publik registrering innan kontaktinformation, test och moderering är klara.
 3. Kontrollera `/api/health`: `accountConfigured: true` betyder att konfigurationen finns, inte att e-postleveransen är testad. Testa skapa konto, verifiera e-post, logga in på två olika enheter, registrera forumsnamn, återställ lösenord, logga ut och radera ett **testkonto** innan riktiga användare bjuds in. Konton är kostnadsfria profiler, inte en betald prenumeration.
 4. Den egna Workern lagrar inga lösenord; verifiering via Firebase REST, HttpOnly Secure-kakor och serverkontrollerad identitet. Kontofunktionerna är testade med simulerad Firebase, inte med en riktig projektanslutning. Publicera inte kontofunktionen för riktiga användare innan den här kontrollen samt integritetsinformation och modereringsrutiner är klara.
 
@@ -66,7 +69,7 @@ Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in projektfilerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.18 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.19 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
 
 ## Nytt i 6.7

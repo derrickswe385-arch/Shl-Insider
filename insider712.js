@@ -111,7 +111,7 @@ function accountPage712(){
   clear(area);
   if(!account712.available){E('h3','Medlemskap',area);text(area,'Riktiga e-postkonton aktiveras när den säkra inloggningstjänsten är ansluten. Du kan fortsätta som gäst och välja en lokal forumprofil.');btn(area,'Öppna forumet',()=>nav22('Forum'),true);return}
   if(account712.signedIn){
-   E('h3','Du är inloggad',area);E('p',account712.email,area);E('small','Kontot är verifierat. Din forumprofil, inlägg, grupper och annonser hör till samma konto på alla enheter. Äldre gästinlägg flyttas inte automatiskt.',area);
+   if(account712.pilot)E('small','Medlemskap är i ett slutet testläge.',area);E('h3','Du är inloggad',area);E('p',account712.email,area);E('small','Kontot är verifierat. Din forumprofil, inlägg, grupper och annonser hör till samma konto på alla enheter. Äldre gästinlägg flyttas inte automatiskt.',area);
    const actions=E('div','',area);actions.className='acctBtns712';
    btn(actions,'Öppna forumprofil',()=>nav22('Forum'),true);
    btn(actions,'Logga ut',async()=>{try{account712=await accountRequest712('logout');draw()}catch(e){status.textContent=e.message}});
@@ -122,7 +122,7 @@ function accountPage712(){
   }
   let mode='login';
   function form(){
-   clear(area);const tabs=E('div','',area);tabs.className='acctTabs712';
+   clear(area);if(account712.pilot){E('h3','Medlemskap · testläge',area);text(area,'Registrering är ännu inte öppen för allmänheten. Endast en godkänd testadress kan skapa konto. Du kan fortsätta som gäst.')}const tabs=E('div','',area);tabs.className='acctTabs712';
    for(const [v,label] of [['login','Logga in'],['signup','Skapa konto']])btn(tabs,label,()=>{mode=v;form()},mode===v);
    if(mode==='reset')E('h3','Återställ lösenord',area);
    if(mode==='resend')E('h3','Skicka verifieringsmejl igen',area);
