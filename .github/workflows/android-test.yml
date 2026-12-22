@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -16,8 +16,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Android SDK
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Verify preinstalled Android SDK
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          test -f "$sdk/platforms/android-36/android.jar"
+          test -x "$sdk/build-tools/35.0.0/aapt2"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
       - name: Build debug APK and unsigned release bundle
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug :app:bundleRelease
