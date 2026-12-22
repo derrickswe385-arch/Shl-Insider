@@ -1,4 +1,4 @@
-# SHL Insider 7.1 · GitHub
+# SHL Insider 7.2 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
@@ -87,3 +87,8 @@ Inkorgen på enheten sparar upp till 40 nya eller ändrade träffar. Öppning ma
 
 ## 7.1
 Notisinställningar finns i inkorgen. Nya bevakningar öppnar sina träffar automatiskt. Resultatrader landar nerifrån och upp. Videokort krymper lätt nära skärmkanterna, utom när spelaren är öppen. Minskad rörelse stänger av effekterna. Forum och nyhetskommentarer har inget separat regelgodkännande. Moderering, anmälan och blockering finns kvar.
+
+## 7.2
+Läktaren visar inlägg och svar från alla lag i en gemensam lista, med 30 träffar åt gången. Välj en klubbtråd eller grupp i menyn. Grupper är offentliga. Medlemskap krävs för att skriva i gruppen och sparas per lag via samma webbläsarkaka som forumprofilen. Om gruppens skapare tar bort startinlägget tas hela gruppen med svar bort. Klubbtrådarna är permanenta.
+
+Senaste sorterar på tid. Mest relevanta väger samman valt favoritlag, medlemskap, röster, svar och ålder. Sorteringsmenyn ersätter den aktuella ordningen tills en flik väljs igen. Det tidigare taket på 50 trådar och 50 svar tas bort för framtida inlägg. Redan raderad historik kan inte återställas.
