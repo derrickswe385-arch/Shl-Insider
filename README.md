@@ -1,4 +1,4 @@
-# SHL Insider 7.5 · GitHub
+# SHL Insider 7.6 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
@@ -196,3 +196,9 @@ Extra foton från Wikimedia Commons visas som miniatyrer med beskärning i vyn. 
 * [IFB · Kim Karlsson](https://commons.wikimedia.org/wiki/File:Kim_Karlsson_AIK-IF_Bj%C3%B6rkl%C3%B6ven_2015-11-15.jpg) · Anders H Foto · CC BY 2.0
 * [IFB · Mike Banwell](https://commons.wikimedia.org/wiki/File:Mike_Banwell_AIK-IF_Bj%C3%B6rkl%C3%B6ven_2015-11-15.jpg) · Anders H Foto · CC BY 2.0
 * [Green Devils · Björklöven](https://commons.wikimedia.org/wiki/File:Tifo_staplats_h.jpg) · Green Devils · Public domain
+
+## 7.6 · Gruppadresser och spel på Hem
+
+Öppna grupper har egna delbara adresser med parametern `grupp`. Bakåt och framåt byter vy. Läktaren öppnar alla inlägg, med valfri trådlista och utfällbar sökning. Utblick visas även i Hockeybladet.
+
+Straffjakten ligger sist på Hem. Dra pucken i sidled och svep mot ett hörn. Med tangentbord flyttar skift och vänster/höger pucken, pilarna siktar och mellanslag skjuter. Målvakten reagerar snabbare för varje mål. Efter första målet kan en back blockera och efter det andra försvarar backen varje försök.
