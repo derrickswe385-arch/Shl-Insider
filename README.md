@@ -1,4 +1,4 @@
-# SHL Insider 7.4 · GitHub
+# SHL Insider 7.5 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
@@ -128,3 +128,71 @@ Matchbilderna är skalade till WebP och beskärs i vyn. Varje bearbetad bild har
 * [Jakub Vrána · Linköping 2014](https://commons.wikimedia.org/wiki/File:Jakub_Vr%C3%A1na_2014.jpg) · LHC1976 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 * [Mika Pyörälä · Timrå](https://commons.wikimedia.org/wiki/File:MikaPy%C3%B6r%C3%A4l%C3%A4Timr%C3%A5.jpg) · Hans Lindqvist · Public domain
 * [David Liffiton · Malmö 2015](https://commons.wikimedia.org/wiki/File:2015-03-21_Leksands_IF%E2%80%93Malm%C3%B6_Redhawks_David_Liffiton_01.jpg) · Calle Eklund/V-wolf · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+## 7.5 · Media och straffjakt
+
+Poddlistan använder offentliga RSS-flöden och visar även avsnitt från TV4 Hockey och Klubben Hockey när lagets namn nämns. Ljudet spelas direkt från utgivaren. Utrikesrubriker hämtas från Hockeysverige.
+
+Extra foton från Wikimedia Commons visas som miniatyrer med beskärning i vyn. Fotolänken visar original, fotograf och licens.
+
+* [BIF · Johan Harju](https://commons.wikimedia.org/wiki/File:Johan_Harju_AIK-Bryn%C3%A4s_2013-12-15.jpg) · Anders H Foto · CC BY 2.0
+* [BIF · Jörgen Sundqvist](https://commons.wikimedia.org/wiki/File:J%C3%B6rgen_Sundqvist_AIK-Bryn%C3%A4s_2013-11-24.jpg) · Anders H Foto · CC BY 2.0
+* [BIF · Sebastian Lauritzen](https://commons.wikimedia.org/wiki/File:Sebastian_Lauritzen.jpg) · Anders H Foto · CC BY 2.0
+* [BIF · TommySjödin](https://commons.wikimedia.org/wiki/File:TommySj%C3%B6dinBryn%C3%A4s.jpg) · Bamsefar75 · Public domain
+* [Brynäs i Löfbergs Arena](https://commons.wikimedia.org/wiki/File:Bryn%C3%A4s_IF_no_L%C3%B6fbergs_Arena.jpg) · Bene Riobó · CC BY-SA 4.0
+* [FBK · Joakim Hillding](https://commons.wikimedia.org/wiki/File:2013-12-30_Joakim_Hillding.jpg) · Calle Eklund/V-wolf · CC BY-SA 3.0
+* [FBK · Niklas Arell](https://commons.wikimedia.org/wiki/File:2013-12-30_Niklas_Arell_01.jpg) · Calle Eklund/V-wolf · CC BY-SA 3.0
+* [FRÖ · Alexander Wennberg](https://commons.wikimedia.org/wiki/File:Alexander_Wennberg.jpg) · Anders H Foto · CC BY 2.0
+* [FRÖ · Anton Axelsson](https://commons.wikimedia.org/wiki/File:Anton_Axelsson.JPG) · Benj05 · CC BY-SA 4.0
+* [FRÖ · Anton Blidh](https://commons.wikimedia.org/wiki/File:Anton_Blidh.JPG) · Benj05 · CC BY-SA 4.0
+* [FRÖ · Christoffer Ehn](https://commons.wikimedia.org/wiki/File:Christoffer_Ehn.JPG) · Benj05 · CC BY-SA 4.0
+* [LHF · Anton Hedman](https://commons.wikimedia.org/wiki/File:Anton_Hedman.jpg) · Anders H Foto · CC BY 2.0
+* [LHF · Daniel Gunnarsson](https://commons.wikimedia.org/wiki/File:Daniel_Gunnarsson.jpg) · Anders H Foto · CC BY 2.0
+* [LHF · David Rautio](https://commons.wikimedia.org/wiki/File:David_Rautio_2013.jpg) · Anders Henrikson · CC BY 2.0
+* [LHF · Emil Sylvegård](https://commons.wikimedia.org/wiki/File:Emil_Sylveg%C3%A5rd.jpg) · Anders H Foto · CC0
+* [Luleå i Kinnarps Arena](https://commons.wikimedia.org/wiki/File:Lule%C3%A5_Hockey_Kinnarps.jpg) · Boivie · Public domain
+* [Skellefteå mot AIK](https://commons.wikimedia.org/wiki/File:AIK_-_Skellefte%C3%A5_2010_bild_10.JPG) · Egon Eagle · Public domain
+* [SKE · Erik Andersson](https://commons.wikimedia.org/wiki/File:Erik_Andersson_2013.jpg) · Anders H Foto · CC BY 2.0
+* [SKE · Hadelöv Andreas  AIK](https://commons.wikimedia.org/wiki/File:Hadel%C3%B6v_Andreas_Skellefte%C3%A5_AIK.jpg) · Saruwine · CC BY-SA 3.0,2.5,2.0,1.0
+* [SKE · MagnusWernblom](https://commons.wikimedia.org/wiki/File:MagnusWernblomSAIK.jpg) · Hans Lindqvist · Public domain
+* [SKE ·  - Markus Svensson](https://commons.wikimedia.org/wiki/File:SAIK_-_Markus_Svensson.jpg) · P.Lindgren · CC BY-SA 3.0
+* [Rögle på isen](https://commons.wikimedia.org/wiki/File:R%C3%B6gle_spelare.JPG) · Egon Eagle · Public domain
+* [Rögles hemmaarena](https://commons.wikimedia.org/wiki/File:Lindab_Arena_2.jpg) · Jakez · CC BY-SA 3.0
+* [Matcharena i Ängelholm](https://commons.wikimedia.org/wiki/File:Lindab_Arena.jpg) · Jakez · CC BY-SA 3.0
+* [Granitpucken i Ängelholm](https://commons.wikimedia.org/wiki/File:%C3%84ngelholm%2C_Granitpucken.jpg) · Kigsz · CC BY-SA 4.0
+* [Växjö mot AIK](https://commons.wikimedia.org/wiki/File:AIK_-_V%C3%A4xj%C3%B6_2012_bild_15.JPG) · Egon Eagle · CC BY-SA 3.0
+* [VÄX · Alexander Johansson](https://commons.wikimedia.org/wiki/File:Alexander_Johansson_2013.jpg) · Anders Henrikson · CC BY 2.0
+* [VÄX · Liam Reddox](https://commons.wikimedia.org/wiki/File:Liam_Reddox_AIK-V%C3%A4xj%C3%B6_2014-01-16.jpg) · Anders H Foto · CC BY 2.0
+* [VÄX · Niclas Lundgren](https://commons.wikimedia.org/wiki/File:Niclas_Lundgren.jpg) · Anders H Foto · CC BY 2.0
+* [Örebro mot Modo](https://commons.wikimedia.org/wiki/File:2013-10-05_Action_01.jpg) · Calle Eklund/V-wolf · CC BY-SA 3.0
+* [ÖHK · Bobbo Petersson](https://commons.wikimedia.org/wiki/File:2013-10-05_Bobbo_Petersson_01.jpg) · Calle Eklund/V-wolf · CC BY-SA 3.0
+* [ÖHK · Christoffer Norgren](https://commons.wikimedia.org/wiki/File:2013-10-05_Christoffer_Norgren_01.jpg) · Calle Eklund/V-wolf · CC BY-SA 3.0
+* [ÖHK · Conny Strömberg](https://commons.wikimedia.org/wiki/File:2013-10-05_Conny_Str%C3%B6mberg_01.jpg) · Calle Eklund/V-wolf · CC BY-SA 3.0
+* [ÖHK · Daniel Sondell](https://commons.wikimedia.org/wiki/File:2013-10-05_Daniel_Sondell_01.jpg) · Calle Eklund/V-wolf · CC BY-SA 3.0
+* [TIK · AndreasMolinder](https://commons.wikimedia.org/wiki/File:AndreasMolinderTimr%C3%A5.jpg) · Hans Lindqvist · CC BY-SA 4.0
+* [TIK · AntonAxelsson](https://commons.wikimedia.org/wiki/File:AntonAxelssonTimr%C3%A5.jpg) · Hans Lindqvist · Public domain
+* [TIK · BjörnSvensson](https://commons.wikimedia.org/wiki/File:Bj%C3%B6rnSvenssonTimr%C3%A5.jpg) · Hans Lindqvist · Public domain
+* [TIK · DanielBellissimo](https://commons.wikimedia.org/wiki/File:DanielBellissimo.jpg) · Anders H Foto · CC BY 2.0
+* [TIK · FransNielsen](https://commons.wikimedia.org/wiki/File:FransNielsenTimr%C3%A5.jpg) · Hans Lindqvist · Public domain
+* [MIF · 2015-03-21 Leksands IF–Malmö Redhawks Andreas Hadelöv](https://commons.wikimedia.org/wiki/File:2015-03-21_Leksands_IF%E2%80%93Malm%C3%B6_Redhawks_Andreas_Hadel%C3%B6v_01.jpg) · Calle Eklund/V-wolf · CC BY-SA 4.0
+* [MIF · 2015-03-21 Leksands IF–Malmö Redhawks Niko Hovinen](https://commons.wikimedia.org/wiki/File:2015-03-21_Leksands_IF%E2%80%93Malm%C3%B6_Redhawks_Niko_Hovinen_01.jpg) · Calle Eklund/V-wolf · CC BY-SA 4.0
+* [Malmö Redhawks](https://commons.wikimedia.org/wiki/File:Spelare_i_Malm%C3%B6_Red_hawks.JPG) · Egon Eagle · Public domain
+* [Djurgården–Malmö](https://commons.wikimedia.org/wiki/File:Djurgarden_vs_Malmo_Nov06.jpg) · nenyaki · CC BY 2.0
+* [Malmö–Stavanger · CHL](https://commons.wikimedia.org/wiki/File:2017-08-31_Malm%C3%B6_vs_Stavanger_CHL.jpg) · DenSportgladeSkåningen · CC BY-SA 4.0
+* [HV71 på isen](https://commons.wikimedia.org/wiki/File:HV71_spelare.jpg) · Boivie · Public domain
+* [Tröjorna i taket · HV71](https://commons.wikimedia.org/wiki/File:HV71_Tr%C3%B6jor_Taket_2019.jpg) · Yakealb · CC0
+* [HV71 · Oscar-Sundh-2012](https://commons.wikimedia.org/wiki/File:Oscar-Sundh-2012.jpg) · Armigo · CC BY-SA 3.0
+* [Frölunda–HV71](https://commons.wikimedia.org/wiki/File:Fr%C3%B6lunda_HC-HV_71_18_februari_2012_%285%29.jpg) · J 1982 · CC BY-SA 4.0
+* [LHC · Christian Engstrand](https://commons.wikimedia.org/wiki/File:Christian_Engstrand_2012.jpg) · Anders Henrikson · CC BY 2.0
+* [LHC · Erik Lindhagen](https://commons.wikimedia.org/wiki/File:Erik_Lindhagen_2012.jpg) · Anders H Foto · CC BY 2.0
+* [LHC · Jeff Taffe](https://commons.wikimedia.org/wiki/File:Jeff_Taffe_2015.jpg) · LHC1976 · CC BY-SA 4.0
+* [Linköpings hyllade tröjor](https://commons.wikimedia.org/wiki/File:Linkoping_HC_retired_jerseys.jpg) · Impromptu · CC BY-SA 4.0
+* [Djurgården–Färjestad 2019](https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_08.jpg) · Rolandhino1 · CC BY-SA 4.0
+* [Djurgården–Färjestad 2019](https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_19.jpg) · Rolandhino1 · CC BY-SA 4.0
+* [Djurgården–Färjestad 2019](https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_33.jpg) · Rolandhino1 · CC BY-SA 4.0
+* [Djurgården–Malmö](https://commons.wikimedia.org/wiki/File:Djurgarden_vs_Malmo_Nov06.jpg) · nenyaki · CC BY 2.0
+* [IFB · Alex Hutchings](https://commons.wikimedia.org/wiki/File:Alex_Hutchings_AIK-IF_Bj%C3%B6rkl%C3%B6ven_2015-11-15.jpg) · Anders H Foto · CC BY 2.0
+* [IFB · Johan Wikström](https://commons.wikimedia.org/wiki/File:Johan_Wikstr%C3%B6m_02.jpg) · Floozy Jesters · CC BY-SA 3.0
+* [IFB · Kim Karlsson](https://commons.wikimedia.org/wiki/File:Kim_Karlsson_AIK-IF_Bj%C3%B6rkl%C3%B6ven_2015-11-15.jpg) · Anders H Foto · CC BY 2.0
+* [IFB · Mike Banwell](https://commons.wikimedia.org/wiki/File:Mike_Banwell_AIK-IF_Bj%C3%B6rkl%C3%B6ven_2015-11-15.jpg) · Anders H Foto · CC BY 2.0
+* [Green Devils · Björklöven](https://commons.wikimedia.org/wiki/File:Tifo_staplats_h.jpg) · Green Devils · Public domain

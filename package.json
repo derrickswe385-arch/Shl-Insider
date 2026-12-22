@@ -1,1 +1,1 @@
-{"name":"shl-insider","version":"7.4.0","private":true,"type":"module","scripts":{"test":"node --test test.mjs","dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"^4.0.0"}}
+{"name":"shl-insider","version":"7.5.0","private":true,"type":"module","scripts":{"test":"node --test test.mjs","dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"^4.0.0"}}
