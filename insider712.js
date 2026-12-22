@@ -92,14 +92,21 @@ const outsider712=String.raw`function outsider79(){
 }
 `;
 const accountClient712=String.raw`
-let account712={available:false,signedIn:false},accountBusy712=null,lastAccount712=0;
+let account712={available:false,signedIn:false},accountBusy712=null,lastAccount712=0,accountError712='',accountRevision712=0;
 async function accountRequest712(action,fields={}){
- const res=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout(15000)});
- const data=await res.json();if(!res.ok)throw Error(data.error||'Kontot kunde inte uppdateras.');return data
+ if(action!=='session')accountRevision712++;
+ let res,data;
+ try{res=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout(20000)});data=await res.json()}
+ catch{throw Error('Inloggningstjänsten svarar inte just nu. Försök igen.')}
+ if(!res.ok)throw Error(data.error||'Kontot kunde inte uppdateras.');
+ if(typeof data.available!=='boolean'||typeof data.signedIn!=='boolean')throw Error('Inloggningstjänsten gav ett oväntat svar. Försök igen.');
+ if(action!=='session'){accountRevision712++;lastAccount712=Date.now();accountError712=''}
+ return data
 }
 async function syncAccount712(){
  if(accountBusy712)return accountBusy712;
- accountBusy712=accountRequest712('session').then(d=>{account712=d;lastAccount712=Date.now();return d}).catch(()=>account712).finally(()=>{accountBusy712=null});
+ const revision=accountRevision712;
+ accountBusy712=accountRequest712('session').then(d=>{if(revision===accountRevision712){account712=d;lastAccount712=Date.now();accountError712=''}return account712}).catch(e=>{if(revision===accountRevision712)accountError712=e.message;return account712}).finally(()=>{accountBusy712=null});
  return accountBusy712;
 }
 function accountPage712(){
@@ -109,7 +116,8 @@ function accountPage712(){
  const area=card(host);
  function draw(){
   clear(area);
-  if(!account712.available){E('h3','Medlemskap',area);text(area,'Riktiga e-postkonton aktiveras när den säkra inloggningstjänsten är ansluten. Du kan fortsätta som gäst och välja en lokal forumprofil.');btn(area,'Öppna forumet',()=>nav22('Forum'),true);return}
+  if(accountError712){E('h3','Kontot är tillfälligt otillgängligt',area);const status=E('p',accountError712,area);status.role='alert';btn(area,'Försök igen',load,true);btn(area,'Öppna forumet',()=>nav22('Forum'));return}
+  if(!account712.available){E('h3','Medlemskap',area);text(area,'Medlemskap är inte öppet just nu. Du kan fortsätta som gäst och välja en lokal forumprofil.');btn(area,'Försök igen',load);btn(area,'Öppna forumet',()=>nav22('Forum'),true);return}
   if(account712.signedIn){
    if(account712.pilot)E('small','Medlemskap är i ett slutet testläge.',area);E('h3','Du är inloggad',area);E('p',account712.email,area);E('small','Kontot är verifierat. Din forumprofil, inlägg, grupper och annonser hör till samma konto på alla enheter. Äldre gästinlägg flyttas inte automatiskt.',area);
    const actions=E('div','',area);actions.className='acctBtns712';
@@ -120,27 +128,29 @@ function accountPage712(){
    const pw=E('input','',del);pw.type='password';pw.autocomplete='current-password';pw.placeholder='Bekräfta ditt lösenord';pw.ariaLabel='Bekräfta ditt lösenord';
    const b=btn(del,'Radera konto permanent',async()=>{if(!pw.value||!confirm('Vill du verkligen radera ditt konto och forumdata permanent?'))return;b.disabled=true;const password=pw.value;pw.value='';try{account712=await accountRequest712('delete',{password});draw()}catch(e){status.textContent=e.message}finally{b.disabled=false}});b.className='accountDelete712';return
   }
-  let mode='login';
+  let mode='login',emailDraft='',submitting=false;
   function form(){
    clear(area);if(account712.pilot){E('h3','Medlemskap · testläge',area);text(area,'Registrering är ännu inte öppen för allmänheten. Endast en godkänd testadress kan skapa konto. Du kan fortsätta som gäst.')}const tabs=E('div','',area);tabs.className='acctTabs712';
-   for(const [v,label] of [['login','Logga in'],['signup','Skapa konto']])btn(tabs,label,()=>{mode=v;form()},mode===v);
+   for(const [v,label] of [['login','Logga in'],['signup','Skapa konto']])btn(tabs,label,()=>{if(!submitting){mode=v;form()}},mode===v);
    if(mode==='reset')E('h3','Återställ lösenord',area);
    if(mode==='resend')E('h3','Skicka verifieringsmejl igen',area);
-   const f=E('form','',area),emailLabel=E('label','E-postadress',f),email=E('input','',emailLabel);email.type='email';email.autocomplete='email';email.required=true;email.maxLength=254;
+   const f=E('form','',area),emailLabel=E('label','E-postadress',f),email=E('input','',emailLabel);email.type='email';email.autocomplete='email';email.required=true;email.maxLength=254;email.value=emailDraft;email.oninput=()=>{emailDraft=email.value};
    const passwordLabel=E('label','Lösenord',f),password=E('input','',passwordLabel);password.type='password';password.required=mode!=='reset';password.autocomplete=mode==='signup'?'new-password':'current-password';password.minLength=mode==='signup'?8:1;password.maxLength=128;passwordLabel.hidden=mode==='reset';
    if(mode==='signup')E('small','Minst åtta tecken. Bekräfta e-postadressen via mejlet innan du loggar in. Ditt lösenord hanteras av Firebase Authentication, inte av forumet.',f);
    const submit=E('button',mode==='signup'?'Skapa konto':mode==='reset'?'Skicka återställningsmejl':mode==='resend'?'Skicka verifieringsmejl':'Logga in',f);submit.type='submit';submit.className='active';
    const status=E('p','',f);status.role='status';status.className='acctStatus712';
-   f.onsubmit=async ev=>{ev.preventDefault();if(!f.reportValidity())return;submit.disabled=true;const fields={email:email.value.trim(),...(mode==='reset'?{}:{password:password.value})};password.value='';
-    try{const data=await accountRequest712(mode,fields);if(data.signedIn){account712=data;draw()}else status.textContent=data.message||'Kontrollera din e-post.'}
-    catch(e){status.textContent=e.message}finally{submit.disabled=false}
+   f.onsubmit=async ev=>{ev.preventDefault();if(submitting||!f.reportValidity())return;submitting=true;emailDraft=email.value.trim();const fields={email:emailDraft,...(mode==='reset'?{}:{password:password.value})};password.value='';
+    const controls=[...area.querySelectorAll('button,input')];for(const el of controls)el.disabled=true;status.textContent='Vänta…';
+    try{const data=await accountRequest712(mode,fields);if(!host.isConnected)return;if(data.signedIn){account712=data;draw()}else if(data.verificationPending){mode='login';form();area.querySelector('.acctStatus712').textContent=data.message}else status.textContent=data.message||'Kontrollera din e-post.'}
+    catch(e){status.textContent=e.message}finally{submitting=false;for(const el of controls)el.disabled=false}
    };
-   const actions=E('div','',area);actions.className='acctBtns712';btn(actions,'Glömt lösenord?',()=>{mode='reset';form()});btn(actions,'Skicka verifieringsmejl igen',()=>{mode='resend';form()});
+   const actions=E('div','',area);actions.className='acctBtns712';btn(actions,'Glömt lösenord?',()=>{if(!submitting){mode='reset';form()}});btn(actions,'Skicka verifieringsmejl igen',()=>{if(!submitting){mode='resend';form()}});
    E('small','Du behöver inte skapa ett konto för att läsa nyheter eller matcher. Du kan också fortsätta som gäst.',area)
   }
   form()
  }
- draw();syncAccount712().then(()=>{if(host.isConnected)draw()})
+ function load(){clear(area);const status=E('p','Kontrollerar medlemskap…',area);status.role='status';syncAccount712().then(()=>{if(host.isConnected)draw()})}
+ load()
 }
 `;
 export function enhance712(html){
@@ -156,7 +166,7 @@ export function enhance712(html){
  replace("Målskillnad = gjorda minus insläppta mål.","M = matcher · V = vinster · F = förluster (inkl. förlängning och straffar). Målskillnad = gjorda minus insläppta mål.");
  replace("let mode12='future',limit12=5","let mode12='future',limit12=3");
  replace("mode12=mode;limit12=5;draw()","mode12=mode;limit12=3;draw()");
- replace("if(future.length){E('small','NÄSTA MATCH',match);match9(match,future[0]);nextGame(future[0],match)}","if(future.length){E('small','NÄSTA MATCH',match);match9(match,future[0]);const trip=E('details','',match);trip.className='trip712';E('summary','Biljetter, arena, väder och resa',trip);nextGame(future[0],trip)}");
+ replace("if(future.length){E('small','NÄSTA MATCH',match);match9(match,future[0]);nextGame(future[0],match)}","if(future.length){E('small','NÄSTA MATCH',match);match9(match,future[0]);const trip=E('details','',match);trip.className='trip712';E('summary','Biljetter, arena, väder och resa',trip);trip.ontoggle=()=>{if(trip.open&&trip.children.length===1)nextGame(future[0],trip)}}");
  replace("const ahead=mode12==='future',items=ahead?future:past","const ahead=mode12==='future',items=ahead?future.slice(1):past");
  replace("Inga kommande matcher i spelschemat.","Inga fler kommande matcher i spelschemat.");
  replace("limit12+=8;draw()","limit12+=5;draw()");
@@ -171,6 +181,6 @@ export function enhance712(html){
  replace("Du kan skriva som gäst. Som medlem får du ett eget smeknamn och en medlemsmarkering på nya inlägg.","'+(account712.signedIn?'Välj ett forumsnamn för ditt verifierade konto.':'Du kan välja ett lokalt forumsnamn utan att skapa konto. Gästprofilen fungerar bara på den här enheten.')+'");
  replace("Profilen gäller i 180 dagar i den här webbläsaren. Rensar du kakor förlorar du åtkomsten. Spara igen för att förnya. Tidigare inlägg ligger kvar om du avslutar.","'+(account712.signedIn?'Forumprofilen är kopplad till ditt verifierade konto och fungerar på andra enheter.':'Gästprofilen gäller i 180 dagar i den här webbläsaren. Rensar du kakor förlorar du åtkomsten. Spara igen för att förnya.')+' Tidigare inlägg ligger kvar om du avslutar profilen.");
  // Replace the startup call with one account session check before navigating to the forum.
- replace("theme79();\n\nmatchBand();show(route22());","theme79();\n"+accountClient712+"\nmatchBand();if(route22()==='Forum'){syncAccount712().finally(()=>{if(route22()==='Forum')show('Forum')})}else{show(route22());syncAccount712()}\nsetInterval(()=>syncAccount712(),35*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastAccount712>35*60000)syncAccount712()});");
+ replace("theme79();\n\nmatchBand();show(route22());","theme79();\n"+accountClient712+"\nmatchBand();if(route22()==='Forum'){syncAccount712().finally(()=>{if(route22()==='Forum')show('Forum')})}else{show(route22());syncAccount712()}\nsetInterval(()=>{if(!document.hidden&&account712.signedIn)syncAccount712()},35*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastAccount712>35*60000)syncAccount712()});");
  return html;
 }

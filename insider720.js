@@ -231,5 +231,12 @@ function shoot21(host,code){
 export function enhance720(html){
  const start=html.indexOf('function shoot21('),end=html.indexOf('function rulesPayload717(',start);
  if(start<0||end<0||!html.includes('Version 7.19'))throw Error('Insider 7.20: spelmarkör saknas');
- return (html.slice(0,start)+HOCKEY_ENGINE_SOURCE720+'\n'+client720+'\n'+html.slice(end)).replace('</style>',css720+'</style>').replace('Version 7.19','Version 7.20').replace('Avsluta medlemskapet och frigöra namnet?','Avsluta medlemskapet och frigöra namnet? Ditt spelrekord på topplistan tas också bort.');
+ html=(html.slice(0,start)+HOCKEY_ENGINE_SOURCE720+'\n'+client720+'\n'+html.slice(end)).replace('</style>',css720+'</style>').replace('Version 7.19','Version 7.20').replace('Avsluta medlemskapet och frigöra namnet?','Avsluta medlemskapet och frigöra namnet? Ditt spelrekord på topplistan tas också bort.');
+ const replace=(from,to)=>{if(!html.includes(from))throw Error('Insider 7.20 driftfix: saknar markör '+from);html=html.replace(from,to)};
+ // Defer Home-only schedule and odds fetching when the app opens directly on another tab.
+ replace("wrap.className='band';","wrap.className='band';wrap.hidden=route22()!=='Hem';");
+ replace("if(!band.hidden)requestAnimationFrame(focusGame9)","if(!band.hidden){band.refresh721?.();requestAnimationFrame(focusGame9)}");
+ replace("update();prices9();let checked=Date.now();setInterval(()=>{if(!wrap.hidden&&!document.hidden)update()},180000);setInterval(()=>{let fast=quotes9?.games?.some(g=>Math.abs(Date.parse(g.commence_time)-Date.now()+5400000)<6300000);if(!wrap.hidden&&!document.hidden&&Date.now()-checked>=(fast?60000:300000)){checked=Date.now();prices9(!!fast)}},10000)","let checked=0,scheduledAt=0;wrap.refresh721=()=>{if(wrap.hidden||document.hidden)return;let now=Date.now(),fast=quotes9?.games?.some(g=>Math.abs(Date.parse(g.commence_time)-now+5400000)<6300000);if(!scheduledAt||now-scheduledAt>=180000){scheduledAt=now;update()}if(!checked||now-checked>=(fast?60000:300000)){checked=now;prices9(!!fast)}};wrap.refresh721();setInterval(wrap.refresh721,10000);document.addEventListener('visibilitychange',wrap.refresh721)");
+ replace("pic.src='/shortcut/713/'+icon+'.webp';","pic.loading='lazy';pic.src='/shortcut/713/'+icon+'.webp';");
+ return html;
 }

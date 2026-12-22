@@ -1,6 +1,12 @@
 # SHL Insider 7.20 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
+## Driftuppdatering av 7.20
+- Medlemskapet visar laddning, tydliga tillfälliga fel och en knapp för nytt försök. E-postadressen följer med mellan registrering, inloggning och återställning. Om kontot skapades men verifieringsmejlet misslyckades går det att skicka om i stället för att skapa ett nytt konto.
+- Matchbandets anrop görs först när Hem är synligt, med samma intervall nära matchstart och i övrigt. Fotogenvägar laddas behovsstyrt; arena-, biljett- och väderdetaljer på Hem hämtas först när de fälls ut. Daglig API-gräns och datakällor är oförändrade.
+- För privat medlemskapstest är FIREBASE_PILOT_EMAIL nu konfigurerad som hemlighet i Cloudflare; endast ägarens valda testadress är tillåten via appen. Hälsokontrollen visade accountMode=pilot och registreringsformuläret har verifierats. Verklig e-postleverans, lösenordsåterställning och tvåenhetstest/radering måste fortfarande genomföras med ett avsett testkonto. Publicera inte registreringen för alla ännu.
+- Modereringsflödet, behörighet och rätt klubb samt kostnadsskyddet testas automatiskt. 96 lokala tester godkända på Node 24, inklusive simulerade Firebase-svar. Aktiv produktionsmoderering kräver fortfarande MODERATOR_SECRET och ett ansvarigt arbetssätt.
+
 ## Nytt i 7.20
 - Straffjakten: tre missar avslutar omgången, fler backar vid 1/3/6/10 mål och snabbare målvakt. Medspelarna söker fria passningslägen. Vid fem mål kastar en motståndarspelare hjälmen i en kort animation.
 - Rankade omgångar knyts till befintlig gästprofil eller verifierat kontos forumsnamn. Målarrekord och assist sparas i den globala topp 10-listan, med verifiering av den deterministiska spelomgången på servern. Träningsläge utan profil sparar bara lokalt. Spelomgången har ett säkerhetstak på 12 minuters aktiv speltid.

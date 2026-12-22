@@ -97,8 +97,13 @@ export async function handleAccount712(req,env,purge){
   }
   const auth=await provider(env,p.action==='signup'?'signUp':'signInWithPassword',{email,password,returnSecureToken:true});
   if(p.action==='signup'||p.action==='resend'){
-   await provider(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken:auth.idToken});
-   return response(accountState(false,{message:'Kontrollera din e-post och bekräfta adressen. Logga sedan in.'}))
+   try{await provider(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken:auth.idToken})}
+   catch(e){
+    // Registration may already have succeeded. Do not make the user register again.
+    if(p.action==='signup')return response(accountState(false,{verificationPending:true,message:'Kontot skapades, men verifieringsmejlet kunde inte skickas just nu. Välj Skicka verifieringsmejl igen.'}));
+    throw e
+   }
+   return response(accountState(false,{verificationPending:true,message:'Kontrollera din e-post och bekräfta adressen. Titta även i skräpposten. Logga sedan in.'}))
   }
   const user=await verified(env,auth.idToken);
   if(!user)return response({error:'Bekräfta först din e-postadress. Du kan be om ett nytt verifieringsmejl.'},403);

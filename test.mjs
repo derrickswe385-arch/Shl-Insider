@@ -962,3 +962,78 @@ test('7.20: levererad spelvy accepterar pekning, pass och visar verifierat nytt 
  assert.ok(find(host,x=>String(x.textContent).includes('NY HIGHSCORE!')));
  assert.ok(find(host,x=>String(x.textContent).includes('Testpucken · FBK')));
 });
+
+test('Drift: verifieringsmejl kan misslyckas efter ett lyckat konto; användaren kan skicka om',async()=>{
+ const {handleAccount712}=await import('./auth712.js');
+ const old=globalThis.fetch,project='insider-test',email='pilot@example.test',password='password-test1';
+ const env={FIREBASE_API_KEY:'fake-test-key-123456789',FIREBASE_PROJECT_ID:project,FIREBASE_PILOT_EMAIL:email,FORUM:{idFromName:t=>t,get:()=>({fetch:async()=>new Response('ok')})}};
+ let mailFails=true,created=0,sent=0;
+ globalThis.fetch=async (url,opt)=>{
+  const path=String(url).split('?')[0];
+  if(path.endsWith(':signUp')){created++;return Response.json({idToken:'fake-id',refreshToken:'fake-token'})}
+  if(path.endsWith(':signInWithPassword'))return Response.json({idToken:'fake-id',refreshToken:'fake-token'});
+  if(path.endsWith(':sendOobCode')){sent++;return mailFails?Response.json({error:{message:'TOO_MANY_ATTEMPTS_TRY_LATER'}},{status:429}):Response.json({email})}
+  throw Error('unexpected provider call');
+ };
+ const call=action=>handleAccount712(new Request('https://example.test/api/account',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json'},body:JSON.stringify({action,email,password})}),env,async()=>{});
+ try{
+  const result=await call('signup'),data=await result.json();assert.equal(result.status,200);assert.equal(data.verificationPending,true);assert.match(data.message,/Kontot skapades, men verifieringsmejlet kunde inte skickas/);assert.equal(result.headers.getSetCookie().length,0);
+  assert.equal((await call('resend')).status,429);
+  mailFails=false;const retry=await call('resend');assert.equal(retry.status,200);assert.equal((await retry.json()).verificationPending,true);assert.equal(retry.headers.getSetCookie().length,0);assert.equal(created,1);assert.equal(sent,3);
+ }finally{globalThis.fetch=old}
+});
+
+test('Drift: medlemskap visar nätverksfel, kan göra om kontrollen och ignorerar en inaktuell session',async()=>{
+ const h=await (await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
+ let start=js.indexOf('let account712='),end=js.indexOf('function accountPage712(',start),respond;
+ const context={AbortSignal,Date,JSON,fetch:()=>new Promise(resolve=>{respond=resolve})};
+ const f=new Script(js.slice(start,end)+';({syncAccount712,accountRequest712,info:()=>({account712,accountError712})})').runInNewContext(context);
+ let loading=f.syncAccount712();respond(new Response('bad response',{status:503}));await loading;
+ assert.match(f.info().accountError712,/svarar inte/);assert.equal(f.info().account712.available,false);
+ loading=f.syncAccount712();respond(Response.json({available:true,signedIn:false,pilot:true}));await loading;
+ assert.equal(f.info().accountError712,'');assert.equal(f.info().account712.pilot,true);
+ loading=f.syncAccount712();const late=respond;
+ const login=f.accountRequest712('login',{email:'test@example.test',password:'fake-password'});
+ respond(Response.json({available:true,signedIn:true,email:'test@example.test'}));await login;
+ late(Response.json({available:false,signedIn:false}));await loading;
+ assert.equal(f.info().account712.available,true);assert.equal(f.info().accountError712,'');
+ assert.match(js,/Kontrollerar medlemskap…/);assert.match(js,/Kontot är tillfälligt otillgängligt/);assert.match(js,/email.value=emailDraft/);
+});
+
+test('Drift: matchbandet hämtar inte odds på andra flikar; reseinformation hämtas först när den öppnas',async()=>{
+ const h=await (await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
+ const start=js.indexOf('let checked=0,scheduledAt=0;'),end=js.indexOf('\n}',start),wrap={hidden:true};let matches=0,odds=0,time=1,interval;
+ new Script(js.slice(start,end)).runInNewContext({wrap,document:{hidden:false,addEventListener(){}},Date:{now:()=>time,parse:Date.parse},quotes9:null,update:()=>matches++,prices9:()=>odds++,setInterval:f=>{interval=f}});
+ assert.equal(matches,0);assert.equal(odds,0);
+ wrap.hidden=false;wrap.refresh721();assert.equal(matches,1);assert.equal(odds,1);
+ interval();assert.equal(matches,1);assert.equal(odds,1);
+ wrap.hidden=true;time+=600000;interval();assert.equal(matches,1);assert.equal(odds,1);
+ wrap.hidden=false;wrap.refresh721();assert.equal(matches,2);assert.equal(odds,2);
+ assert.match(js,/trip.ontoggle=\(\)=>\{if\(trip.open&&trip.children.length===1\)nextGame\(future\[0\],trip\)\}/);
+ assert.match(js,/pic.loading='lazy';pic.src='\/shortcut\/713\//);
+});
+
+test('Drift: moderatorn behöver rätt nyckel och ett beslut påverkar bara valt lags forum',async()=>{
+ const rooms=new Map(),key='test-key-'.repeat(5);
+ const env={MODERATOR_SECRET:key,FORUM:{idFromName:t=>t,get:t=>{
+  if(!rooms.has(t)){const db=new DatabaseSync(':memory:'),room=new HockeyForum({storage:{sql:{exec(q,...args){if(q.startsWith('CREATE'))return db.exec(q);return {toArray:()=>db.prepare(q).all(...args)}}}}});rooms.set(t,{db,fetch:(u,o)=>room.fetch(new Request(u,o))})}
+  return rooms.get(t)
+ }}};
+ const call=(team,cookie='',data,secret)=>worker.fetch(new Request('https://example.test/api/forum?team='+encodeURIComponent(team),{method:data?'POST':'GET',headers:{origin:'https://example.test','content-type':'application/json',cookie,...(secret?{authorization:'Bearer '+secret}:{})},body:data?JSON.stringify(accepted717(data)):undefined}),env);
+ const A='Färjestad BK',B='Frölunda HC';
+ const cookie=async()=> (await call(A)).headers.get('set-cookie').split(';')[0];
+ try{
+  const author=await cookie(),reader=await cookie();
+  for(const team of [A,B]){
+   const p={action:'post',topic:'Matchsnack',nick:'Test',body:'Testinlägg i '+team};assert.equal((await call(team,author,p)).status,200);
+   assert.equal((await call(team,reader,{action:'flag',id:1,reason:'Test'})).status,200);
+  }
+  assert.equal((await call(A,'',{action:'moderate'},'wrong')).status,403);
+  const a=await(await call(A,'',{action:'moderate'},key)).json(),b=await(await call(B,'',{action:'moderate'},key)).json();
+  assert.equal(a.reports.length,1);assert.equal(b.reports.length,1);
+  assert.equal((await call(A,'',{action:'moderate',ticket:a.reports[0].ticket,decision:'remove'},key)).status,200);
+  assert.equal((await(await call(A,author)).json()).posts.length,0);
+  assert.equal((await(await call(B,author)).json()).posts.length,1);
+  assert.equal((await(await call(B,'',{action:'moderate'},key)).json()).reports[0].state,'open');
+ }finally{for(const r of rooms.values())r.db.close()}
+});
