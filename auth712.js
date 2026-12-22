@@ -1,0 +1,97 @@
+// Passwords and tokens are passed only to Firebase Authentication over HTTPS.
+// The Worker never persists a password or returns an authentication token to browser JavaScript.
+const ID='__Host-insiderId',REF='__Host-insiderRefresh';
+const state=(signedIn=false,extra={})=>({available:true,signedIn,...extra});
+export function accountConfigured712(env){return !!(env?.FORUM&&typeof env.FIREBASE_API_KEY==='string'&&env.FIREBASE_API_KEY.length>15&&typeof env.FIREBASE_PROJECT_ID==='string'&&/^[a-z0-9][a-z0-9-]{3,63}$/.test(env.FIREBASE_PROJECT_ID))}
+function cookies712(req){const values={};for(const part of (req.headers.get('cookie')||'').split(';')){const [key,...v]=part.trim().split('=');if(key===ID||key===REF)try{values[key]=decodeURIComponent(v.join('='))}catch{}}return values}
+function response(data,status=200,session=null){const headers=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});if(session!==null)for(const [key,value,age] of [[ID,session.id,3300],[REF,session.refresh,2592000]])headers.append('Set-Cookie',key+'='+encodeURIComponent(value||'')+'; Path=/; Max-Age='+(value?age:0)+'; Secure; HttpOnly; SameSite=Lax');return new Response(JSON.stringify(data),{status,headers})}
+class AuthError extends Error{constructor(code,status=400){super(code);this.code=code;this.status=status}}
+async function provider(env,action,body){
+ const refresh=action==='refresh',url=(refresh?'https://securetoken.googleapis.com/v1/token':'https://identitytoolkit.googleapis.com/v1/accounts:'+action)+'?key='+encodeURIComponent(env.FIREBASE_API_KEY);
+ let result;
+ try{result=await fetch(url,{method:'POST',headers:{'Content-Type':refresh?'application/x-www-form-urlencoded':'application/json'},body:refresh?new URLSearchParams(body):JSON.stringify(body),signal:AbortSignal.timeout(8000)})}catch{throw new AuthError('SERVICE',503)}
+ let data;try{data=await result.json()}catch{throw new AuthError('SERVICE',503)}
+ if(!result.ok)throw new AuthError(String(data?.error?.message||'SERVICE').split(' : ')[0],result.status===429?429:result.status>=500?503:400);
+ return data;
+}
+function claims(token){try{const p=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(p),c=>c.charCodeAt(0))))}catch{return {}}}
+async function verified(env,id){
+ if(typeof id!=='string'||id.length>7000)return null;
+ const claim=claims(id),project=env.FIREBASE_PROJECT_ID,now=Date.now()/1000;
+ if(claim.aud!==project||claim.iss!=='https://securetoken.google.com/'+project||typeof claim.sub!=='string'||!claim.sub||!(claim.exp>now))return null;
+ let data;try{data=await provider(env,'lookup',{idToken:id})}catch(e){if(e.status===400&&['INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_DISABLED','USER_NOT_FOUND','INVALID_USER_TOKEN','CREDENTIAL_TOO_OLD_LOGIN_AGAIN'].includes(e.code))return null;throw e}
+ const user=data.users?.[0];
+ if(!user?.emailVerified||user.disabled||user.localId!==claim.sub||typeof user.email!=='string')return null;
+ return {state:'account',key:'firebase712:'+project+':'+user.localId,email:user.email,uid:user.localId}
+}
+export async function identity712(req,env){
+ const c=cookies712(req);
+ if(!c[ID]&&!c[REF])return {state:'guest'};
+ if(!accountConfigured712(env))return {state:'expired'};
+ const user=await verified(env,c[ID]);
+ return user||{state:'expired'}
+}
+export async function accountHash712(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).join('-')}
+async function rate(env,req,email){
+ const window=Math.floor(Date.now()/600000),ip=req.headers.get('CF-Connecting-IP')||'unknown';
+ const [ipKey,mailKey]=await Promise.all([accountHash712('auth712ip:'+window+':'+ip),accountHash712('auth712mail:'+window+':'+email.toLowerCase())]);
+ const stub=env.FORUM.get(env.FORUM.idFromName('Grupper'));
+ const r=await stub.fetch('https://forum.internal/',{method:'POST',body:JSON.stringify({team:'Grupper',who:'',bucket:'',payload:{action:'rate712',ipKey,mailKey}})});
+ if(!r.ok)throw new AuthError('RATE',r.status===429?429:503)
+}
+const authFailure=e=>{
+ if(e.status===429||['TOO_MANY_ATTEMPTS_TRY_LATER','QUOTA_EXCEEDED'].includes(e.code))return response({error:'För många försök. Vänta en stund.'},429);
+ if(e.status===503)return response({error:'Inloggningstjänsten är tillfälligt otillgänglig. Försök igen.'},503);
+ if(['EMAIL_EXISTS','INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND','USER_DISABLED','INVALID_EMAIL'].includes(e.code))return response({error:'Kunde inte fortsätta. Kontrollera e-post och lösenord, eller återställ lösenordet.'},400);
+ return response({error:'Kontot kunde inte uppdateras. Försök igen.'},400);
+};
+export async function handleAccount712(req,env,purge){
+ if(req.method!=='POST')return response({error:'Endast POST.'},405);
+ if(req.headers.get('origin')!==new URL(req.url).origin||!req.headers.get('content-type')?.startsWith('application/json'))return response({error:'Ogiltig begäran.'},403);
+ if(Number(req.headers.get('content-length'))>4096)return response({error:'För lång begäran.'},413);
+ let p;try{const raw=await req.text();if(raw.length>4096)return response({error:'För lång begäran.'},413);p=JSON.parse(raw)}catch{return response({error:'Ogiltig begäran.'},400)}
+ if(!p||!['session','logout','login','signup','reset','resend','delete'].includes(p.action))return response({error:'Okänd åtgärd.'},400);
+ if(!accountConfigured712(env))return response({available:false,signedIn:false});
+ try{
+  if(p.action==='logout')return response(state(),200,{});
+  if(p.action==='session'){
+   const c=cookies712(req),user=await verified(env,c[ID]);
+   if(user&&(!c[REF]||claims(c[ID]).exp>Date.now()/1000+2400))return response(state(true,{email:user.email}));
+   if(c[REF]){
+    try{
+     const refreshed=await provider(env,'refresh',{grant_type:'refresh_token',refresh_token:c[REF]});
+     const user=await verified(env,refreshed.id_token);
+     if(user&&typeof refreshed.refresh_token==='string')return response(state(true,{email:user.email}),200,{id:refreshed.id_token,refresh:refreshed.refresh_token});
+    }catch(e){if(user&&(e.status===503||e.status===429))return response(state(true,{email:user.email}));if(e.status===503||e.status===429)throw e}
+   }
+   if(user)return response(state(true,{email:user.email}));
+   return response(state(),200,c[ID]||c[REF]?{}:null)
+  }
+  if(p.action==='delete'){
+   const current=await identity712(req,env);if(current.state!=='account')return response({error:'Logga in igen för att radera kontot.'},401);
+   if(typeof p.password!=='string'||!p.password||p.password.length>128)return response({error:'Ange ditt lösenord.'},400);
+   await rate(env,req,current.email);
+   const auth=await provider(env,'signInWithPassword',{email:current.email,password:p.password,returnSecureToken:true}),user=await verified(env,auth.idToken);
+   if(!user||user.key!==current.key)return response({error:'Kontot kunde inte bekräftas.'},403);
+   await purge(user.key);
+   await provider(env,'delete',{idToken:auth.idToken});
+   return response(state(false,{message:'Kontot har raderats.'}),200,{})
+  }
+  const email=typeof p.email==='string'?p.email.trim():'',password=p.password;
+  if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||p.action!=='reset'&&(typeof password!=='string'||password.length<1||password.length>128||p.action==='signup'&&password.length<8))return response({error:'Kontrollera e-postadressen och lösenordet.'},400);
+  await rate(env,req,email);
+  if(p.action==='reset'){
+   try{await provider(env,'sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.status===503||e.status===429||!['EMAIL_NOT_FOUND','USER_DISABLED','INVALID_EMAIL'].includes(e.code))throw e}
+   return response(state(false,{message:'Om ett konto är registrerat skickas ett mejl med instruktioner.'}))
+  }
+  const auth=await provider(env,p.action==='signup'?'signUp':'signInWithPassword',{email,password,returnSecureToken:true});
+  if(p.action==='signup'||p.action==='resend'){
+   await provider(env,'sendOobCode',{requestType:'VERIFY_EMAIL',idToken:auth.idToken});
+   return response(state(false,{message:'Kontrollera din e-post och bekräfta adressen. Logga sedan in.'}))
+  }
+  const user=await verified(env,auth.idToken);
+  if(!user)return response({error:'Bekräfta först din e-postadress. Du kan be om ett nytt verifieringsmejl.'},403);
+  if(typeof auth.refreshToken!=='string'||!auth.refreshToken)throw new AuthError('SERVICE',503);
+  return response(state(true,{email:user.email}),200,{id:auth.idToken,refresh:auth.refreshToken})
+ }catch(e){return authFailure(e instanceof AuthError?e:new AuthError('SERVICE',503))}
+}
