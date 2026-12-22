@@ -1,0 +1,83 @@
+// 7.17: preparatory launch safeguards, without changing the home's layout or data feeds.
+export const RULES_VERSION717='2026-12-22';
+const css717=String.raw`
+.legal717{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;padding:12px 0;color:var(--muted);font-size:12px;text-align:center}
+.legal717 a,.rules717{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:650}
+.rink18 .rules717{display:inline-block;margin:7px 0 0;color:inherit;font-size:12px}
+`;
+const client717=String.raw`
+function rulesPayload717(p){
+ if(!p||!['post','register25'].includes(p.action))return p
+ let accepted=false;
+ try{accepted=localStorage.getItem('insiderRules717')==='2026-12-22'}catch{}
+ if(!accepted){
+  if(!confirm('FORUMREGLER · 22 december 2026\n\nHåll god ton. Inga hot, hat, trakasserier, olagligt innehåll, bedrägerier, kontaktuppgifter eller otillåtna länkar. Biljetter ska hanteras via officiella överlåtelsekanaler. Skriv inte lösenord eller betaluppgifter. Inlägg kan anmälas, tas bort och deltagare stängas av.\n\nGodkänner du reglerna och vill fortsätta?'))return null;
+  try{localStorage.setItem('insiderRules717','2026-12-22')}catch{}
+ }
+ return {...p,rulesVersion:'2026-12-22'}
+}
+function legalLink717(p,label,path){const a=E('a',label,p);a.href=path;a.target='_blank';a.rel='noopener noreferrer';return a}
+function legalLinks717(p){const box=E('div','',p);box.className='legal717';box.setAttribute('aria-label','Information och villkor');legalLink717(box,'Forumregler','/forumregler');legalLink717(box,'Integritetsinformation','/integritet');legalLink717(box,'Radera konto','/radera-konto')}
+`;
+const bet717=String.raw`function betInfo(g,x,label,val){
+ let dialog=E('dialog','',document.body);dialog.className='betInfo';dialog.onclose=()=>dialog.remove()
+ let close=btn(dialog,'Stäng ×',()=>dialog.close());close.style.float='right'
+ if(g.commence_time)E('small',date(g.commence_time),dialog)
+ E('h2',g.home_team+' – '+g.away_team,dialog)
+ let ticket=E('div','',dialog);ticket.className='ticketPrice'
+ E('strong',label+' · '+(label==='X'?'Oavgjort':label==='1'?g.home_team:g.away_team),ticket)
+ E('b',val.toFixed(2).replace('.',','),ticket)
+ E('p','Odds från '+x.name+(x.time?' · '+date(x.time):'')+'.',dialog)
+ text(dialog,'Visas enbart som information. Odds kan vara fördröjda och kan ändras. Ingen spel- eller betaltjänst finns i SHL Insider.')
+ E('small','18+ · Spela ansvarsfullt',dialog);dialog.showModal()
+}
+`;
+export function enhance717(html){
+ const replace=(from,to)=>{if(!html.includes(from))throw Error('Insider 7.17: saknar markör '+from);html=html.replace(from,to)};
+ replace('</style>',css717+'</style>');
+ replace('Version 7.16','Version 7.17');
+ const a=html.indexOf('const shlBetURL='),b=html.indexOf('function teamHero62(',a);
+ if(a<0||b<0)throw Error('Oddsmarkör saknas');
+ html=html.slice(0,a)+bet717+html.slice(b);
+ replace("price.name+' · 18+'+(price.rank<2?' ↗':'')","price.name+' · 18+'");
+ replace("link(board,'SHL hos Unibet · 18+ ↗',unibet12).className='betLink';","");
+ replace("link(board,'SHL hos Svenska Spel ↗',shlBetURL).className='betLink'","");
+ replace("link(board,'SHL hos Unibet ↗',unibet12).className='betLink';E('small','18+ · Kontrollera priset på spelbolagets sida. Inga val förs över.',board)","E('small','18+ · Odds visas som information och kan vara fördröjda.',board)");
+ replace('function forum9(){',client717+'function forum9(){');
+ replace("const intro=E('p','',top)","const intro=E('p','',top);legalLink717(top,'Forumregler','/forumregler').className='rules717'");
+ replace("async function send(t,p,done,err=notice){\n  if(sending)return","async function send(t,p,done,err=notice){\n  if(sending)return;const permitted=rulesPayload717(p);if(!permitted){err.textContent='Godkänn forumreglerna innan du publicerar.';return}p=permitted");
+ replace("const r=await fetch(endpoint(neutral),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,nick:name.value})})","const payload=rulesPayload717({action,nick:name.value});if(!payload){feedback.textContent='Godkänn forumreglerna innan du skapar profil.';return}const r=await fetch(endpoint(neutral),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})");
+ replace("async function load(data){\n  if(busy)return","async function load(data){\n  if(busy)return;if(data?.action==='post'){data=rulesPayload717(data);if(!data){status.textContent='Godkänn forumreglerna innan du publicerar.';return}}");
+ replace("body:JSON.stringify({action:'post',nick:nick.value,body:msg.value})","body:JSON.stringify(payload717)");
+ replace("send.disabled=true;try{await api('after-match?match='+selected","const payload717=rulesPayload717({action:'post',nick:nick.value,body:msg.value});if(!payload717){feedback.textContent='Godkänn forumreglerna innan du publicerar.';return}send.disabled=true;try{await api('after-match?match='+selected");
+ replace("Konto:accountPage712}[p])()}","Konto:accountPage712}[p])();if(p==='Hem'||p==='Konto')legalLinks717(main)}");
+ return html
+}
+const escape717=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rules717=[
+ ['Respektera andra','Diskutera hockey och håll god ton. Kritik mot prestationer är tillåten, men inte hot, hat, mobbning, trakasserier, diskriminering eller sexuellt kränkande innehåll.'],
+ ['Skriv ansvarsfullt','Publicera inte någon annans personuppgifter, privata meddelanden, olagligt innehåll, skyddade artiklar, falska påståenden, spam, reklam eller länkar till spel om pengar. Använd aldrig forumet för lösenord, känsliga uppgifter eller betalningsuppgifter.'],
+ ['Biljettforum','Beskriv vad som säljs sakligt. Använd endast klubbens eller biljettutgivarens godkända överlåtelsekanal. Inga betalningar, kontaktuppgifter eller biljettkoder får delas här. SHL Insider förmedlar inte betalning och verifierar inte biljetter.'],
+ ['Anmäl och blockera','Använd Anmäl vid ett inlägg eller en användare och Blockera för att slippa se dennes innehåll. Moderering kan innebära att innehåll tas bort eller deltagare stängs av. Vid akut hot, kontakta 112.'],
+ ['Offentliga kommentarer','Inlägg, trådar, grupper, annonser och matchkommentarer kan ses av andra. Ta bort dina egna inlägg via forumet. Regelgodkännandet gäller denna version; nya regler kan kräva nytt godkännande.']
+];
+const privacy717=[
+ ['Det här är preliminär integritetsinformation','SHL Insider är en inofficiell hockeytjänst under utveckling. Fullständig integritetspolicy, ansvarig kontaktadress och slutliga lagringstider kompletteras och verifieras före butikslansering.'],
+ ['Inställningar på din enhet','Valt lag, tema, bevakningar, lokala sök- och appinställningar samt regelgodkännande sparas i webbläsaren. Du kan rensa lokala uppgifter i webbläsaren, men då kan åtkomst till en gästprofil och dess egna inlägg gå förlorad.'],
+ ['Forum och säkerhet','Gästforumet använder en säker teknisk identitetskaka och sparar smeknamn, inlägg, grupptillhörighet, röster, anmälningar och blockeringar hos tjänsten. Tekniska begränsningar används för att motverka missbruk. Inlägg kan vara offentliga.'],
+ ['Konto med e-post','E-postkonton förbereds med Firebase Authentication. När funktionen är aktiverad hanterar Firebase e-post, lösenord och verifiering. Appen lagrar inte lösenord i sin forumdatabas. Konton är ännu inte aktiverade i den publicerade prototypen.'],
+ ['AI och externa källor','Frågor och begränsad konversationshistorik behandlas på servern för att ge hockeyrelaterade svar. Lägg inte in känsliga personuppgifter. När externa artikelsidor, videor, poddar eller logotyper laddas kan externa leverantörer ta emot tekniska anslutningsuppgifter enligt sina egna villkor.'],
+ ['Radering','Du kan radera egna foruminlägg i forumet. Se sidan Radera konto för den förberedda kontofunktionen. Att avsluta en gästprofil innebär inte automatiskt att tidigare inlägg tas bort.']
+];
+const deletion717=[
+ ['Om du har ett verifierat konto','Öppna Mitt konto i webbläsaren, logga in och välj Radera mitt konto. Bekräfta med lösenordet. Åtgärden tar bort kontot och dess egna forumdata, inklusive trådar du startat och svaren i dem. Åtgärden går inte att ångra.'],
+ ['Om du använder gästprofil','Radera först egna inlägg och annonser via forumet. Om du avslutar gästprofilen eller rensar kakorna kan du förlora möjligheten att komma åt dina tidigare inlägg.'],
+ ['Status','E-postkonton är förberedda men inte aktiverade ännu. En separat offentlig kontaktadress för integritetsärenden och hjälp med radering tillkommer före lansering.']
+];
+export function launchPage717(path){
+ const pages={'/forumregler':['Forumregler',rules717,''], '/integritet':['Integritetsinformation',privacy717,'<p><a href="/radera-konto">Information om radering</a></p>'], '/radera-konto':['Radera konto',deletion717,'<p><a href="/#konto">Öppna Mitt konto</a></p><p><a href="/#forum">Öppna forumet</a></p>']};
+ if(!Object.hasOwn(pages,path))return null;
+ const [title,sections,extra]=pages[path];
+ const body=sections.map(([h,p])=>'<section><h2>'+escape717(h)+'</h2><p>'+escape717(p)+'</p></section>').join('');
+ return new Response('<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape717(title)+' · SHL Insider</title><style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui,sans-serif;max-width:680px;margin:auto;padding:20px}a{color:inherit;text-underline-offset:3px}h1{line-height:1.15}h2{font-size:18px}section{border-bottom:1px solid #8885;padding:6px 0}nav{display:flex;flex-wrap:wrap;gap:12px;font-size:14px}small{opacity:.8}</style><main><a href="/">← SHL Insider</a><h1>'+escape717(title)+'</h1><small>Version 22 december 2026</small>'+body+extra+'</main><nav><a href="/forumregler">Forumregler</a><a href="/integritet">Integritetsinformation</a><a href="/radera-konto">Radera konto</a></nav></html>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
+}
