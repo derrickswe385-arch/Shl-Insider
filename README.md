@@ -1,5 +1,11 @@
-# SHL Insider 7.9 · GitHub
+# SHL Insider 7.10 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
+
+## Nytt i 7.10
+- Samma elva snabbval med lokalt hostade Fluent Emoji 3D-ikoner (MIT; se THIRD-PARTY-NOTICES.txt).
+- Ikväll är en separat sida via snabbvalet; det extra kortet på Hem är borttaget. Matchcenter och banderollen bevaras.
+- Öppet skrivfält längst ner i klubbtrådar, diskussioner och grupper. Gästnamn, rubrik, kategori och medlemskap följer forumets befintliga regler och API.
+- Samma ringlogga i introt och sidhuvudet. Laginformation, färgtema och Dela har en tydlig egen kontrollrad.
 
 ## Nytt i 7.9
 - Mörkt/ljust/automatiskt färgtema sparas lokalt. Ny ordlogga med ring och tydligare kontraster.
@@ -12,7 +18,7 @@ Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in projektfilerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.9 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.10 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
 
 ## Nytt i 6.7
