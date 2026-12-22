@@ -43,7 +43,9 @@ header .toolbar710{gap:6px}
 
 // Group only articles with a strong same-event signal. A date window, names,
 // action, and (where known) teams prevent a player becoming a single permanent topic.
-export function clusterNews713(items,team,query,clubMap){
+// Keep browser code as a raw string. Cloudflare/esbuild may insert __name helpers
+// when bundling executable functions, so serializing Function.toString() is unsafe.
+export const clusterNewsSource713=String.raw`function clusterNews713(items,team,query,clubMap){
  const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim();
  const hours=36e5;
  const stop=new Set('a av de det den ett en och i pa till for fran om med ar som har hade ska skall att mot efter innan vid hur nu sa sin sitt sina blev blir bara upp via igen mycket nytt nya ny laget klubben spelaren coachen tranaren forwarden backen malvakten uppgifter bekraftat klart officiellt besked shl nhl hockey ishockey artikel las gar kvar sager sedan darfor'.split(' '));
@@ -125,7 +127,7 @@ export function clusterNews713(items,team,query,clubMap){
   for(const x of sorted.slice(1))if(x.url&&!seen.has(x.url)){seen.add(x.url);others.push({title:String(x.a.title||'').trim(),url:x.a.url,source:x.a.source||'Nyhetskälla',date:x.a.date,description:x.a.description,facts:x.a.facts})}
   return {...chosen.a,...(others.length?{related713:others}:{}),storyDate713:Math.max(...g.rows.map(x=>x.date))};
  }).sort((a,b)=>b.storyDate713-a.storyDate713);
-}
+}`;
 const related713=String.raw`
 function showRelated713(parent,article){
  const other=article.related713||[];if(!other.length)return;
@@ -173,7 +175,7 @@ export function enhance713(html,credits){
  const original=html.slice(start,stop),anchor=original.indexOf('return selected.sort(');
  if(anchor<0)throw Error('Nyhetssortering saknas');
  const mapped=original.slice(original.indexOf('.map(a=>transferIntent(q)?',anchor));
- html=html.slice(0,start)+clusterNews713.toString()+'\n'+original.slice(0,anchor)+'return clusterNews713(selected,team,q,CLUBS)'+mapped+html.slice(stop);
+ html=html.slice(0,start)+clusterNewsSource713+'\n'+original.slice(0,anchor)+'return clusterNews713(selected,team,q,CLUBS)'+mapped+html.slice(stop);
  replace("function articleCard(p,a){",related713+"function articleCard(p,a){");
  replace("btn(c,'Läs i appen →',()=>read(a)).className='tag';actions16(c,a)","btn(c,'Läs i appen →',()=>read(a)).className='tag';showRelated713(c,a);actions16(c,a)");
  replace("E('h2',a.title,c);actions16(c,a);","E('h2',a.title,c);showRelated713(c,a);actions16(c,a);");
