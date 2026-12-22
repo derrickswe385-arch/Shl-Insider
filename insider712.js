@@ -169,11 +169,13 @@ function accountPage712(){
    if(account712.pilot)E('small','Medlemskap är i ett slutet testläge.',area);E('h3','Du är inloggad',area);E('p',account712.email,area);E('small','Kontot är verifierat. Din forumprofil, inlägg, grupper och annonser hör till samma konto på alla enheter. Äldre gästinlägg flyttas inte automatiskt.',area);
    const actions=E('div','',area);actions.className='acctBtns712';
    btn(actions,'Min forumprofil',openForumProfile722,true);
+   if(account712.moderator){const admin=E('a','Moderering',actions);admin.href='/moderator';admin.target='_self';admin.className='rules717'}
+   btn(actions,'Byt lösenord',async()=>{if(!confirm('Skicka ett mejl för lösenordsbyte till din verifierade e-postadress?'))return;try{const result=await accountRequest712('reset',{email:account712.email});status.textContent=result.message||'Kontrollera din e-post.'}catch(e){status.textContent=e.message}});
    btn(actions,'Logga ut',async()=>{try{account712=await accountRequest712('logout');draw()}catch(e){status.textContent=e.message}});
    const status=E('p','',area);status.role='status';status.className='acctStatus712';
    const del=E('details','',area);E('summary','Radera mitt konto',del);text(del,'Ditt konto, din forumprofil, ditt spelrekord och dina egna inlägg och annonser raderas. Trådar du startat och svaren i dem kan också tas bort. Åtgärden går inte att ångra.');
    const pw=E('input','',del);pw.type='password';pw.autocomplete='current-password';pw.placeholder='Bekräfta ditt lösenord';pw.ariaLabel='Bekräfta ditt lösenord';
-   const b=btn(del,'Radera konto permanent',async()=>{if(!pw.value||!confirm('Vill du verkligen radera ditt konto och forumdata permanent?'))return;b.disabled=true;const password=pw.value;pw.value='';try{account712=await accountRequest712('delete',{password});draw()}catch(e){status.textContent=e.message}finally{b.disabled=false}});b.className='accountDelete712';return
+   const b=btn(del,'Radera konto permanent',async()=>{if(!pw.value||!confirm('Vill du verkligen radera ditt konto och forumdata permanent?'))return;b.disabled=true;const password=pw.value;pw.value='';try{account712=await accountRequest712('delete',{password,expectedEmail:account712.email});draw()}catch(e){status.textContent=e.message}finally{b.disabled=false}});b.className='accountDelete712';return
   }
   let mode='login',emailDraft='',submitting=false;
   function form(){

@@ -13,10 +13,11 @@ import { enhance718 } from './insider718.js';
 import { enhance720 } from './insider720.js';
 import { createHockeyTables720,hockeyBoard720,hockeyRoute720 } from './hockeyScores720.js';
 import { moderatorPage718 } from './moderator718.js';
+import { androidAssetLinks723 } from './android723.js';
 import { BUDGET_ROOM718, budgetLedger718, reserve718, requireBudget718, BudgetError718, crossSite718 } from './safety718.js';
 import { shortcutCard713,credits713 } from './shortcutCards713.js';
 import { shortcutCard712 } from './shortcutCards712.js';
-import { accountConfigured712,accountMode712,accountHash712,identity712,handleAccount712 } from './auth712.js';
+import { accountConfigured712,accountMode712,accountHash712,identity712,handleAccount712,isModerator723 } from './auth712.js';
 export function pickTelegram(team,rows,now=Date.now()){
  const norm=t=>t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]/g,' '),seen=new Set(),out=[]
  const tags=NEWS_CLUBS[team][3].split('|').map(norm)
@@ -537,10 +538,12 @@ async function forumRoute(req,env,u,after=null){
  const signedIn=identity.state==='account';
  let payload={action:u.searchParams.has('likes')?'likes':u.searchParams.has('tips')?'tips':'list'}
  if(req.method==='POST'){
-  const admin=typeof env.MODERATOR_SECRET==='string'&&env.MODERATOR_SECRET.length>=32&&req.headers.get('authorization')==='Bearer '+env.MODERATOR_SECRET
-  if(!admin&&(req.headers.get('origin')!==u.origin||!req.headers.get('content-type')?.startsWith('application/json')||(!token&&!signedIn)))return json({error:'Öppna forumet igen och tillåt kakor.'},403)
+  const keyAdmin=typeof env.MODERATOR_SECRET==='string'&&env.MODERATOR_SECRET.length>=32&&req.headers.get('authorization')==='Bearer '+env.MODERATOR_SECRET;
+  const sameOrigin=req.headers.get('origin')===u.origin&&req.headers.get('content-type')?.startsWith('application/json');
+  const admin=keyAdmin||(sameOrigin&&isModerator723(env,identity));
+  if(!keyAdmin&&(!sameOrigin||(!token&&!signedIn)))return json({error:'Öppna forumet igen och tillåt kakor.'},403)
   if(Number(req.headers.get('content-length'))>4096)return json({error:'För lång text.'},413)
-  payload=await req.json().catch(()=>null)
+  try{const raw=await req.text();if(raw.length>4096)return json({error:'För lång text.'},413);payload=JSON.parse(raw)}catch{payload=null}
   if(payload&&Object.hasOwn(payload,'afterMatch79'))delete payload.afterMatch79
   if(payload&&Object.hasOwn(payload,'account712'))delete payload.account712
   if(['post','register25'].includes(payload?.action)&&payload.rulesVersion!==RULES_VERSION717)return json({error:'Godkänn de aktuella forumreglerna innan du publicerar eller skapar profil.'},403)
@@ -808,7 +811,8 @@ async function podcast21(team){
 export default {async fetch(request,env={}){
  let u=new URL(request.url);
  if(['/api/ask','/api/digest','/api/ai-search','/api/odds'].includes(u.pathname)&&crossSite718(request))return json({error:'Öppna SHL Insider för att använda tjänsten.'},403);
- if(request.method==='GET'){const legal=launchPage717(u.pathname);if(legal)return legal}
+ if(request.method==='GET'){const legal=launchPage717(u.pathname,env);if(legal)return legal}
+ if(request.method==='GET'&&u.pathname==='/.well-known/assetlinks.json')return androidAssetLinks723(env);
  if(u.pathname==='/api/hockey-score')return hockeyRoute720(request,env,team=>Object.hasOwn(TEAMS,team)).catch(()=>json({error:'Topplistan är tillfälligt otillgänglig.'},503));
  if(u.pathname==='/api/account')return handleAccount712(request,env,async key=>{
   for(const team of [...Object.keys(CLUBS),'Grupper']){

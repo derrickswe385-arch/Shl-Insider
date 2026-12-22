@@ -37,6 +37,8 @@ export async function identity712(req,env){
  const user=await verified(env,c[ID]);
  return user||{state:'expired'}
 }
+// An administrator is identified by the immutable Firebase UID, never by a client field or email.
+export function isModerator723(env,user){return user?.state==='account'&&typeof env?.MODERATOR_FIREBASE_UID==='string'&&env.MODERATOR_FIREBASE_UID.length>0&&env.MODERATOR_FIREBASE_UID===user.uid}
 export async function accountHash712(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).join('-')}
 async function rate(env,req,email){
  const window=Math.floor(Date.now()/600000),ip=req.headers.get('CF-Connecting-IP')||'unknown';
@@ -59,19 +61,20 @@ export async function handleAccount712(req,env,purge){
  if(!p||!['session','logout','login','signup','reset','resend','delete','forumProfile'].includes(p.action))return response({error:'Okänd åtgärd.'},400);
  if(!accountConfigured712(env))return response({available:false,signedIn:false});
  const accountState=(signedIn=false,extra={})=>state(signedIn,{...(!public712(env)?{pilot:true}:{}),...extra});
+ const signedState=user=>accountState(true,{email:user.email,...(isModerator723(env,user)?{moderator:true}:{})});
  try{
   if(p.action==='logout')return response(accountState(),200,{});
   if(p.action==='session'){
    const c=cookies712(req),user=await verified(env,c[ID]);
-   if(user&&(!c[REF]||claims(c[ID]).exp>Date.now()/1000+2400))return response(accountState(true,{email:user.email}));
+   if(user&&(!c[REF]||claims(c[ID]).exp>Date.now()/1000+2400))return response(signedState(user));
    if(c[REF]){
     try{
      const refreshed=await provider(env,'refresh',{grant_type:'refresh_token',refresh_token:c[REF]});
      const user=await verified(env,refreshed.id_token);
-     if(user&&typeof refreshed.refresh_token==='string')return response(accountState(true,{email:user.email}),200,{id:refreshed.id_token,refresh:refreshed.refresh_token});
-    }catch(e){if(user&&(e.status===503||e.status===429))return response(accountState(true,{email:user.email}));if(e.status===503||e.status===429)throw e}
+     if(user&&typeof refreshed.refresh_token==='string')return response(signedState(user),200,{id:refreshed.id_token,refresh:refreshed.refresh_token});
+    }catch(e){if(user&&(e.status===503||e.status===429))return response(signedState(user));if(e.status===503||e.status===429)throw e}
    }
-   if(user)return response(accountState(true,{email:user.email}));
+   if(user)return response(signedState(user));
    return response(accountState(),200,c[ID]||c[REF]?{}:null)
   }
   if(p.action==='forumProfile'){
@@ -95,6 +98,7 @@ export async function handleAccount712(req,env,purge){
   }
   if(p.action==='delete'){
    const current=await identity712(req,env);if(current.state!=='account')return response({error:'Logga in igen för att radera kontot.'},401);
+   if(p.expectedEmail!==current.email)return response({error:'Din session har ändrats. Logga in igen innan du raderar kontot.'},409);
    if(typeof p.password!=='string'||!p.password||p.password.length>128)return response({error:'Ange ditt lösenord.'},400);
    await rate(env,req,current.email);
    const auth=await provider(env,'signInWithPassword',{email:current.email,password:p.password,returnSecureToken:true}),user=await verified(env,auth.idToken);
@@ -128,6 +132,6 @@ export async function handleAccount712(req,env,purge){
   const user=await verified(env,auth.idToken);
   if(!user)return response({error:'Bekräfta först din e-postadress. Du kan be om ett nytt verifieringsmejl.'},403);
   if(typeof auth.refreshToken!=='string'||!auth.refreshToken)throw new AuthError('SERVICE',503);
-  return response(accountState(true,{email:user.email}),200,{id:auth.idToken,refresh:auth.refreshToken})
+  return response(signedState(user),200,{id:auth.idToken,refresh:auth.refreshToken})
  }catch(e){return authFailure(e instanceof AuthError?e:new AuthError('SERVICE',503))}
 }

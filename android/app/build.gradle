@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'se.shlinsider.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'se.shlinsider.app'
+        minSdk 23
+        targetSdk 36
+        versionCode 1
+        versionName '7.20'
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.dev'
+            versionNameSuffix '-test'
+        }
+        release {
+            // Deliberately unsigned until the owner sets up Play App Signing and the upload key.
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

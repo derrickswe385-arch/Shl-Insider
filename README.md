@@ -1,6 +1,12 @@
 # SHL Insider 7.20 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
+## Lanseringsförberedelse (23 december 2026)
+- `Mitt konto` har en knapp för lösenordsbyte via verifieringsadress. Kontoradering kontrollerar även den e-postadress användaren såg när åtgärden begärdes, så ett byte av session i en annan flik inte av misstag kan radera fel konto. Inga verkliga konton har raderats eller återställts i utvecklingstestet.
+- Moderering kan konfigureras med ett enda verifierat Firebase-UID (`MODERATOR_FIREBASE_UID`). Endast serververifierad identitet med exakt UID och same-origin POST får denna behörighet; tidigare separata moderatornyckel fungerar som förut. Behörighet är **inte aktiverad enligt ägarens val**. Det är ingen automatisk upphöjning av gästprofil, testadress, medlem eller forumsnamn. Följ driftplanen i `LANSERING_723.md`.
+- Integritets- och raderingssidor beskriver nu den aktiva Firebase-piloten och spelets metadata. Kontakt kan konfigureras i `INSIDER_PRIVACY_CONTACT`, men visas endast om ägaren uttryckligen godkänner och `INSIDER_PUBLISH_CONTACT=1`. Ingen adress publicerad eller incheckad. Policyn är fortfarande preliminär. Registrering för allmänheten ska förbli avstängd.
+- Android-projektet i `android/` är en Trusted Web Activity för samma webbapp, med targetSdk 36. Projektet är förberett men inte byggt i denna miljö (SDK/Gradle saknas), inte signerat eller inlämnat. Digital Asset Links returnerar 404 tills rätt Play-appsigneringscertifikats SHA-256 konfigurerats. Paketnamn/ikon är preliminära tills rättigheter bekräftats.
+
 ## Driftuppdatering av 7.20
 - Mitt konto → Min forumprofil öppnar en egen dialog där ett verifierat konto kan läsa, skapa och ändra sitt forumsnamn utan att navigera bort till forumet. Samma befintliga profilregister används, med kontoverifiering och forumregler. 97 lokala tester godkända.
 - Medlemskapet visar laddning, tydliga tillfälliga fel och en knapp för nytt försök. E-postadressen följer med mellan registrering, inloggning och återställning. Om kontot skapades men verifieringsmejlet misslyckades går det att skicka om i stället för att skapa ett nytt konto.

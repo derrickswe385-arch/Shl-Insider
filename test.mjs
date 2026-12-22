@@ -619,7 +619,8 @@ test('7.12: verifierade konton delar samma forumsnamn och inlägg på olika enhe
   assert.equal((await(await forum('Färjestad BK','')).json()).posts[0].mine,0);
   assert.equal((await forum('Grupper',a,{action:'purge712'})).status,400);
   const out=await account('logout',{},a);assert.ok(out.headers.getSetCookie().every(x=>x.includes('Max-Age=0')));
-  const del=await account('delete',{password:'password123'},b);assert.equal(del.status,200);assert.equal(deleted,true);
+  assert.equal((await account('delete',{password:'password123',expectedEmail:'wrong@example.test'},b)).status,409);assert.equal(deleted,false);
+  const del=await account('delete',{password:'password123',expectedEmail:email},b);assert.equal(del.status,200);assert.equal(deleted,true);
   assert.equal((await(await forum('Färjestad BK','')).json()).posts.length,0);
  }finally{globalThis.fetch=previous;for(const {db} of rooms.values())db.close()}
 });
@@ -1070,4 +1071,46 @@ test('Kontot: Min forumprofil öppnar egen dialog, hämtar och sparar namnet uta
  assert.equal(stored,'Puckkung');assert.equal(ctx.localStorage.fanName,'Puckkung');
  assert.equal(dialog.querySelector('.profileStatus722').textContent,'Forumprofilen är sparad.');
  assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{action:'forumProfile',fields:{expectedEmail:email}},{action:'forumProfile',fields:{expectedEmail:email,nick:'Puckkung',rulesVersion:'2026-12-22b'}}]);
+});
+
+
+test('7.20: the owner can explicitly configure one verified moderator UID; credentials and cross-origin checks stay separate',async()=>{
+ const previous=globalThis.fetch,project='insider-test',uid='uid-moderator',other='uid-member',email='admin@example.test';let verified=true,requests=0;
+ const jwt=id=>['e30',Buffer.from(JSON.stringify({aud:project,iss:'https://securetoken.google.com/'+project,sub:id,exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),'test'].join('.');
+ globalThis.fetch=async (url,options)=>{
+  assert.match(String(url),/accounts:lookup/);const token=JSON.parse(options.body).idToken;const id=JSON.parse(Buffer.from(token.split('.')[1],'base64url')).sub;
+  return Response.json({users:[{localId:id,email,emailVerified:verified}]});
+ };
+ const env={FIREBASE_API_KEY:'fake-test-key-123456789',FIREBASE_PROJECT_ID:project,FIREBASE_PUBLIC_ACCOUNTS:'1',FORUM:{idFromName:t=>t,get:t=>({fetch:async(url,o)=>{requests++;const p=JSON.parse(o.body);assert.equal(p.payload.action,'moderate');return Response.json({reports:[]})}})}};
+ const cookie=id=>'__Host-insiderId='+jwt(id);
+ const call=(e,c='',origin='https://example.test',body={action:'moderate'})=>worker.fetch(new Request('https://example.test/api/forum?team=Grupper',{method:'POST',headers:{origin,'content-type':'application/json',cookie:c},body:JSON.stringify(body)}),e);
+ const session=(e,c)=>worker.fetch(new Request('https://example.test/api/account',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json',cookie:c},body:JSON.stringify({action:'session'})}),e);
+ try{
+  const admin={...env,MODERATOR_FIREBASE_UID:uid};
+  assert.equal((await call(env,cookie(uid))).status,400);
+  assert.equal((await call(admin)).status,403);
+  assert.equal((await call(admin,cookie(other),'https://example.test',{action:'moderate',admin:true,uid,account712:true})).status,400);
+  assert.equal((await call(admin,cookie(uid),'https://attacker.test')).status,403);
+  verified=false;assert.equal((await call(admin,cookie(uid))).status,401);verified=true;
+  assert.equal(requests,0);
+  assert.equal((await call(admin,cookie(uid))).status,200);assert.equal(requests,1);
+  assert.equal((await(await session(env,cookie(uid))).json()).moderator,undefined);
+  assert.equal((await(await session(admin,cookie(other))).json()).moderator,undefined);
+  assert.equal((await(await session(admin,cookie(uid))).json()).moderator,true);
+  const h=await (await worker.fetch(req('/moderator'),admin)).text();assert.doesNotMatch(h,/uid-moderator|admin@example.test/);assert.match(h,/credentials:credential\?'omit':'same-origin'/);
+ }finally{globalThis.fetch=previous}
+});
+
+test('7.20: contact details remain private until explicit publication; no trust statement until valid package fingerprint',async()=>{
+ const address='private-contact@example.test',env={INSIDER_PRIVACY_CONTACT:address};
+ for(const path of ['/integritet','/radera-konto']){
+  const hidden=await worker.fetch(req(path),env);assert.doesNotMatch(await hidden.text(),/private-contact@example\.test/);
+  const visible=await worker.fetch(req(path),{...env,INSIDER_PUBLISH_CONTACT:'1'});assert.match(await visible.text(),/private-contact@example\.test/);
+  assert.match(visible.headers.get('cache-control'),/no-store/);
+ }
+ assert.doesNotMatch(await(await worker.fetch(req('/integritet'),{INSIDER_PRIVACY_CONTACT:'<script>bad</script>@example.test',INSIDER_PUBLISH_CONTACT:'1'})).text(),/bad<\/script>/);
+ const p='/.well-known/assetlinks.json';
+ for(const cfg of [{},{ANDROID_RELEASE_CERT_SHA256:'placeholder'}])assert.equal((await worker.fetch(req(p),cfg)).status,404);
+ const fingerprint=Array(32).fill('AB').join(':');
+ const r=await worker.fetch(req(p),{ANDROID_RELEASE_CERT_SHA256:fingerprint});assert.equal(r.status,200);assert.deepEqual(await r.json(),[{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:'se.shlinsider.app',sha256_cert_fingerprints:[fingerprint]}}]);
 });
