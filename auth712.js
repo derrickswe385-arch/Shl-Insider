@@ -1,5 +1,6 @@
 // Passwords and tokens are passed only to Firebase Authentication over HTTPS.
 // The Worker never persists a password or returns an authentication token to browser JavaScript.
+import { RULES_VERSION717 } from './insider717.js';
 const ID='__Host-insiderId',REF='__Host-insiderRefresh';
 const state=(signedIn=false,extra={})=>({available:true,signedIn,...extra});
 const emailValid712=email=>typeof email==='string'&&email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -55,7 +56,7 @@ export async function handleAccount712(req,env,purge){
  if(req.headers.get('origin')!==new URL(req.url).origin||!req.headers.get('content-type')?.startsWith('application/json'))return response({error:'Ogiltig begäran.'},403);
  if(Number(req.headers.get('content-length'))>4096)return response({error:'För lång begäran.'},413);
  let p;try{const raw=await req.text();if(raw.length>4096)return response({error:'För lång begäran.'},413);p=JSON.parse(raw)}catch{return response({error:'Ogiltig begäran.'},400)}
- if(!p||!['session','logout','login','signup','reset','resend','delete'].includes(p.action))return response({error:'Okänd åtgärd.'},400);
+ if(!p||!['session','logout','login','signup','reset','resend','delete','forumProfile'].includes(p.action))return response({error:'Okänd åtgärd.'},400);
  if(!accountConfigured712(env))return response({available:false,signedIn:false});
  const accountState=(signedIn=false,extra={})=>state(signedIn,{...(!public712(env)?{pilot:true}:{}),...extra});
  try{
@@ -72,6 +73,25 @@ export async function handleAccount712(req,env,purge){
    }
    if(user)return response(accountState(true,{email:user.email}));
    return response(accountState(),200,c[ID]||c[REF]?{}:null)
+  }
+  if(p.action==='forumProfile'){
+   // Resolve the same registered profile as Forum, never a guest profile or another user's name.
+   const current=await identity712(req,env);
+   if(current.state!=='account')return response({error:'Logga in igen för att öppna din forumprofil.'},401);
+   if(p.expectedEmail!==current.email)return response({error:'Din session har ändrats. Logga in igen.'},409);
+   const team='Grupper',save=Object.hasOwn(p,'nick');
+   if(save){
+    if(typeof p.nick!=='string'||p.nick.length>80)return response({error:'Använd 2–20 bokstäver, siffror, mellanslag, bindestreck eller understreck.'},400);
+    if(p.rulesVersion!==RULES_VERSION717)return response({error:'Godkänn de aktuella forumreglerna innan du sparar profil.'},403)
+   }
+   const who=await accountHash712(team+current.key);
+   const bucket=save?await accountHash712(team+Math.floor(Date.now()/60000)+req.headers.get('cf-connecting-ip')):'';
+   const room=env.FORUM.get(env.FORUM.idFromName(team));
+   const r=await room.fetch('https://forum.internal/',{method:'POST',body:JSON.stringify({team,who,bucket,payload:save?{action:'register25',nick:p.nick,account712:true}:{action:'lookup25'}})});
+   const data=await r.json();
+   if(!r.ok)return response({error:data.error||'Forumprofilen kunde inte sparas.'},r.status);
+   if(typeof data.nick!=='string')throw new AuthError('SERVICE',503);
+   return response(accountState(true,{email:current.email,nick:data.nick}))
   }
   if(p.action==='delete'){
    const current=await identity712(req,env);if(current.state!=='account')return response({error:'Logga in igen för att radera kontot.'},401);

@@ -2,6 +2,7 @@
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Driftuppdatering av 7.20
+- Mitt konto → Min forumprofil öppnar en egen dialog där ett verifierat konto kan läsa, skapa och ändra sitt forumsnamn utan att navigera bort till forumet. Samma befintliga profilregister används, med kontoverifiering och forumregler. 97 lokala tester godkända.
 - Medlemskapet visar laddning, tydliga tillfälliga fel och en knapp för nytt försök. E-postadressen följer med mellan registrering, inloggning och återställning. Om kontot skapades men verifieringsmejlet misslyckades går det att skicka om i stället för att skapa ett nytt konto.
 - Matchbandets anrop görs först när Hem är synligt, med samma intervall nära matchstart och i övrigt. Fotogenvägar laddas behovsstyrt; arena-, biljett- och väderdetaljer på Hem hämtas först när de fälls ut. Daglig API-gräns och datakällor är oförändrade.
 - För privat medlemskapstest är FIREBASE_PILOT_EMAIL nu konfigurerad som hemlighet i Cloudflare; endast ägarens valda testadress är tillåten via appen. Hälsokontrollen visade accountMode=pilot och registreringsformuläret har verifierats. Verklig e-postleverans, lösenordsåterställning och tvåenhetstest/radering måste fortfarande genomföras med ett avsett testkonto. Publicera inte registreringen för alla ännu.

@@ -602,8 +602,17 @@ test('7.12: verifierade konton delar samma forumsnamn och inlägg på olika enhe
   assert.equal(r1.status,200);assert.deepEqual(await r1.json(),{available:true,signedIn:true,email});
   assert.equal(r1.headers.getSetCookie().length,2);assert.ok(r1.headers.getSetCookie().every(x=>x.includes('HttpOnly')&&x.includes('Secure')&&x.includes('SameSite=Lax')));
   const a=tokens(r1),b=tokens(r2);assert.notEqual(a,b);
-  assert.equal((await forum('Grupper',a,{action:'register25',nick:'Verifierad'})).status,200);
+  assert.equal((await account('forumProfile',{expectedEmail:email},'')).status,401);
+  assert.equal((await account('forumProfile',{expectedEmail:'wrong@example.test',nick:'Fel'},a)).status,409);
+  assert.equal((await account('forumProfile',{expectedEmail:email,nick:'Verifierad'},a)).status,403);
+  let profile=await (await account('forumProfile',{expectedEmail:email},a)).json();
+  assert.equal(profile.nick,'');assert.equal(profile.signedIn,true);
+  profile=await (await account('forumProfile',{expectedEmail:email,nick:'Verifierad',rulesVersion:'2026-12-22b'},a)).json();
+  assert.equal(profile.nick,'Verifierad');
+  assert.equal((await(await account('forumProfile',{expectedEmail:email},b)).json()).nick,'Verifierad');
   assert.equal((await(await forum('Grupper',b)).json()).profile25,'Verifierad');
+  assert.equal((await forum('Grupper',a,{action:'register25',nick:'Verifierad2'})).status,200);
+  assert.equal((await(await account('forumProfile',{expectedEmail:email},b)).json()).nick,'Verifierad2');
   const post=await forum('Färjestad BK',a,{action:'post',nick:'ignored',body:'Hej från första enheten'});
   assert.equal(post.status,200);
   assert.equal((await(await forum('Färjestad BK',b)).json()).posts[0].mine,1);
@@ -1036,4 +1045,29 @@ test('Drift: moderatorn behöver rätt nyckel och ett beslut påverkar bara valt
   assert.equal((await(await call(B,author)).json()).posts.length,1);
   assert.equal((await(await call(B,'',{action:'moderate'},key)).json()).reports[0].state,'open');
  }finally{for(const r of rooms.values())r.db.close()}
+});
+
+test('Kontot: Min forumprofil öppnar egen dialog, hämtar och sparar namnet utan forumnavigering',async()=>{
+ const h=await (await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
+ assert.match(js,/btn\(actions,'Min forumprofil',openForumProfile722,true\)/);
+ assert.doesNotMatch(js,/btn\(actions,'Öppna forumprofil',\(\)=>nav22\('Forum'\)/);
+ let calls=[],stored='Iskungen';
+ const all=(root,match)=>[...(match(root)?[root]:[]),...root.children.flatMap(n=>all(n,match))];
+ const make=(tag,text='',parent)=>{const n={tag,textContent:text,children:[],isConnected:true,open:false,setAttribute(){},showModal(){this.open=true},close(){this.open=false;this.onclose?.()},remove(){this.isConnected=false;if(parent)parent.children=parent.children.filter(x=>x!==this)},reportValidity(){return true},querySelector(selector){return all(this,el=>el.tag==='dialog'&&selector==='dialog.profile722'&&el.className?.includes('profile722')||selector.startsWith('.')&&el.className?.split(' ').includes(selector.slice(1)))[0]||null}};parent?.children.push(n);return n};
+ const body=make('body'),email='test@example.test',session={signedIn:true,available:true,email};
+ const ctx={document:{body,querySelector:s=>body.querySelector(s)},E:make,row:p=>make('div','',p),btn:(p,t,action)=>{const b=make('button',t,p);b.onclick=action;return b},text:(p,t)=>make('p',t,p),clear:p=>p.children=[],account712:session,accountError712:'',localStorage:{},syncAccount712:async()=>session,
+  rulesPayload717:p=>({...p,rulesVersion:'2026-12-22b'}),
+  accountRequest712:async(action,fields)=>{calls.push({action,fields});if(fields.nick)stored=fields.nick;return {...session,nick:stored}},
+  nav22:()=>{throw Error('Profilen ska inte navigera till forumet')}
+ };
+ const begin=js.indexOf('function openForumProfile722('),end=js.indexOf('function accountPage712(',begin);
+ const open=new Script(js.slice(begin,end)+';openForumProfile722').runInNewContext(ctx);open();
+ await new Promise(setImmediate);
+ const dialog=body.children[0];assert.equal(dialog.open,true);
+ assert.equal(all(dialog,n=>n.tag==='h2')[0].textContent,'Min forumprofil');
+ const input=all(dialog,n=>n.tag==='input')[0];assert.equal(input.value,'Iskungen');
+ input.value='Puckkung';await all(dialog,n=>n.tag==='form')[0].onsubmit({preventDefault(){}});
+ assert.equal(stored,'Puckkung');assert.equal(ctx.localStorage.fanName,'Puckkung');
+ assert.equal(dialog.querySelector('.profileStatus722').textContent,'Forumprofilen är sparad.');
+ assert.deepEqual(JSON.parse(JSON.stringify(calls)),[{action:'forumProfile',fields:{expectedEmail:email}},{action:'forumProfile',fields:{expectedEmail:email,nick:'Puckkung',rulesVersion:'2026-12-22b'}}]);
 });

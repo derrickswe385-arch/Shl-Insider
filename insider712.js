@@ -43,6 +43,13 @@ header .toolbar710 .theme711 span{width:100%;text-align:center}
 .outside712 .leagueGroup712 a{display:flex;align-items:center;justify-content:space-between;font-size:13px;min-height:42px;padding:7px 4px;border-top:1px solid var(--line);text-decoration:none;gap:4px}
 .outside712 .player79{align-items:center}.outside712 .player79 small{display:block;color:var(--muted)}
 .outside712 .player79 span{font-size:12px}
+dialog.profile722{box-sizing:border-box;width:min(92vw,420px);max-width:420px;padding:18px}
+.profile722 .profileHeader722{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.profile722 .profileHeader722 h2{margin:0;font-size:21px}
+.profile722 label{display:block;font-weight:700;margin:14px 0 4px}
+.profile722 input{width:100%;min-height:44px;font-size:16px;box-sizing:border-box}
+.profile722 .profileActions722{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.profile722 .profileStatus722{min-height:20px;margin-top:10px}
 .account712 .acctHero712{position:relative;isolation:isolate;overflow:hidden;background:#182f42;color:#fff;border-radius:13px;padding:22px 16px;min-height:135px}
 .account712 .acctHero712 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 54%;z-index:-2}
 .account712 .acctHero712:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#091c2cde,#091c2c30);z-index:-1}
@@ -109,6 +116,46 @@ async function syncAccount712(){
  accountBusy712=accountRequest712('session').then(d=>{if(revision===accountRevision712){account712=d;lastAccount712=Date.now();accountError712=''}return account712}).catch(e=>{if(revision===accountRevision712)accountError712=e.message;return account712}).finally(()=>{accountBusy712=null});
  return accountBusy712;
 }
+function openForumProfile722(){
+ const existing=document.querySelector('dialog.profile722');if(existing?.open)return;
+ const d=E('dialog','',document.body);d.className='comments16 forum9 write18 profile722';
+ d.setAttribute('aria-labelledby','profileTitle722');d.onclose=()=>d.remove();
+ const header=row(d);header.className='profileHeader722';const title=E('h2','Min forumprofil',header);title.id='profileTitle722';btn(header,'Stäng ×',()=>d.close());
+ const content=E('div','',d);
+ const owner=account712.email;
+ async function check722(fields={}){
+  const session=await syncAccount712();
+  if(accountError712)throw Error(accountError712);
+  if(!session.signedIn||session.email!==owner)throw Error('Din session har ändrats. Stäng och logga in igen.');
+  const result=await accountRequest712('forumProfile',{expectedEmail:owner,...fields});
+  if(!result.signedIn||result.email!==owner||typeof result.nick!=='string')throw Error('Din session har ändrats. Stäng och logga in igen.');
+  return result.nick
+ }
+ function render722(nick){
+  clear(content);E('strong',nick?'Forumprofil · '+nick:'Skapa din forumprofil',content);
+  text(content,'Ditt forumsnamn visas för andra supportrar. Profilen är kopplad till ditt verifierade konto och fungerar på andra enheter.');
+  const form=E('form','',content),label=E('label','Visningsnamn i forumet',form);
+  const name=E('input','',label);name.value=nick;name.placeholder='Välj smeknamn';name.required=true;name.minLength=2;name.maxLength=20;name.autocomplete='nickname';
+  E('small','2–20 tecken. Använd inte din e-postadress.',form);
+  const actions=E('div','',form);actions.className='profileActions722';
+  const save=E('button',nick?'Spara profil':'Skapa profil',actions);save.type='submit';save.className='active';
+  const status=E('p','',form);status.className='profileStatus722';status.role='status';
+  form.onsubmit=async ev=>{
+   ev.preventDefault();if(!form.reportValidity()||save.disabled)return;
+   const payload=rulesPayload717({action:'register25',nick:name.value});if(!payload){status.textContent='Godkänn forumreglerna innan du sparar profil.';return}
+   save.disabled=true;name.disabled=true;status.textContent='Sparar…';
+   try{const saved=await check722({nick:payload.nick,rulesVersion:payload.rulesVersion});if(!d.isConnected)return;if(saved){try{localStorage.fanName=saved}catch{}render722(saved);content.querySelector('.profileStatus722').textContent='Forumprofilen är sparad.'}}
+   catch(e){status.textContent=e.message||'Kunde inte spara. Försök igen.'}
+   finally{save.disabled=false;name.disabled=false}
+  };
+ }
+ async function load722(){
+  clear(content);const loading=E('p','Hämtar din forumprofil…',content);loading.role='status';
+  try{const nick=await check722();if(d.isConnected)render722(nick)}
+  catch(e){if(!d.isConnected)return;loading.textContent=e.message||'Kunde inte hämta forumprofilen.';btn(content,'Försök igen',load722,true)}
+ }
+ d.showModal();load722()
+}
 function accountPage712(){
  const host=E('section','',main);host.className='account712';
  const hero=E('section','',host);hero.className='acctHero712';const img=E('img','',hero);img.src='/shortcut/712/member.webp';img.alt='';
@@ -121,7 +168,7 @@ function accountPage712(){
   if(account712.signedIn){
    if(account712.pilot)E('small','Medlemskap är i ett slutet testläge.',area);E('h3','Du är inloggad',area);E('p',account712.email,area);E('small','Kontot är verifierat. Din forumprofil, inlägg, grupper och annonser hör till samma konto på alla enheter. Äldre gästinlägg flyttas inte automatiskt.',area);
    const actions=E('div','',area);actions.className='acctBtns712';
-   btn(actions,'Öppna forumprofil',()=>nav22('Forum'),true);
+   btn(actions,'Min forumprofil',openForumProfile722,true);
    btn(actions,'Logga ut',async()=>{try{account712=await accountRequest712('logout');draw()}catch(e){status.textContent=e.message}});
    const status=E('p','',area);status.role='status';status.className='acctStatus712';
    const del=E('details','',area);E('summary','Radera mitt konto',del);text(del,'Ditt konto, din forumprofil, ditt spelrekord och dina egna inlägg och annonser raderas. Trådar du startat och svaren i dem kan också tas bort. Åtgärden går inte att ångra.');
