@@ -1,4 +1,4 @@
-# SHL Insider 7.7 · GitHub
+# SHL Insider 7.8 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
@@ -208,3 +208,13 @@ Färjestad har även ett eget val för VF Hockey i poddspelaren. Utblick använd
 
 Läktaren visar trådstartare, antal svar och senaste inlägg. Utblick finns bara i Hockeybladet.
 Tryck på en medspelare för att passa. Dra pucken i sidled för att dribbla. Håll minst en halv sekund och svep mot målet för slagskott. På tangentbord passar 1–3 till spelarna från vänster i startformationen och S ger slagskott.
+
+## 7.8 · Forum, passningsspel och kompakt Media
+
+Forum öppnas med klubbar, hockeyämnen och grupper. Trådar kan hittas både via ämnet och via laget. Äldre trådar utan egen kategori visas under Allmänt hockeysnack.
+
+Medlemskap är frivilligt. Den här webbläsarens forumkaka kopplar profilen till ett smeknamn i 180 dagar. När profilen sparas förnyas tiden. Att rensa kakorna bryter åtkomsten. Det finns ingen inloggning från andra enheter. Avsluta medlemskapet via Profil. Tidigare inlägg och deras medlemsmarkering ligger kvar.
+
+Passa genom att trycka på en medspelare eller använda tangenterna 1 och 3. Välj hörn genom att trycka i målet eller använda piltangenterna under passningen. Mottagaren åker framåt och skjuter själv efter 0,9 sekunder om du inte gör något. Du kan passa vidare när passningen kommit fram. En bruten passning förbrukar ett försök.
+
+I Media finns avsnittslistan, VF Hockey och de extra ljudreglagen under Avsnitt och spelval. Telegrammen visar två rader och länkar till originalinlägget.
