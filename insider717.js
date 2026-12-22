@@ -1,5 +1,5 @@
 // 7.17: preparatory launch safeguards, without changing the home's layout or data feeds.
-export const RULES_VERSION717='2026-12-22';
+export const RULES_VERSION717='2026-12-22b';
 const css717=String.raw`
 .legal717{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;padding:12px 0;color:var(--muted);font-size:12px;text-align:center}
 .legal717 a,.rules717{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:650}
@@ -9,12 +9,12 @@ const client717=String.raw`
 function rulesPayload717(p){
  if(!p||!['post','register25'].includes(p.action))return p
  let accepted=false;
- try{accepted=localStorage.getItem('insiderRules717')==='2026-12-22'}catch{}
+ try{accepted=localStorage.getItem('insiderRules717')==='2026-12-22b'}catch{}
  if(!accepted){
-  if(!confirm('FORUMREGLER · 22 december 2026\n\nHåll god ton. Inga hot, hat, trakasserier, olagligt innehåll, bedrägerier, kontaktuppgifter eller otillåtna länkar. Biljetter ska hanteras via officiella överlåtelsekanaler. Skriv inte lösenord eller betaluppgifter. Inlägg kan anmälas, tas bort och deltagare stängas av.\n\nGodkänner du reglerna och vill fortsätta?'))return null;
-  try{localStorage.setItem('insiderRules717','2026-12-22')}catch{}
+  if(!confirm('FORUMREGLER · 22 december 2026\n\nHåll god ton. Inga hot, hat, trakasserier, olagligt innehåll, bedrägerier, kontaktuppgifter eller otillåtna länkar. Du får köpa och sälja egna matchbiljetter i biljettforumet. Följ biljettutgivarens villkor och använd en säker överlåtelse; dela aldrig biljettkoder. Skriv inte lösenord eller betaluppgifter. Inlägg kan anmälas, tas bort och deltagare stängas av.\n\nGodkänner du reglerna och vill fortsätta?'))return null;
+  try{localStorage.setItem('insiderRules717','2026-12-22b')}catch{}
  }
- return {...p,rulesVersion:'2026-12-22'}
+ return {...p,rulesVersion:'2026-12-22b'}
 }
 function legalLink717(p,label,path){const a=E('a',label,p);a.href=path;a.target='_blank';a.rel='noopener noreferrer';return a}
 function legalLinks717(p){const box=E('div','',p);box.className='legal717';box.setAttribute('aria-label','Information och villkor');legalLink717(box,'Forumregler','/forumregler');legalLink717(box,'Integritetsinformation','/integritet');legalLink717(box,'Radera konto','/radera-konto')}
@@ -43,6 +43,9 @@ export function enhance717(html){
  replace("link(board,'SHL hos Unibet · 18+ ↗',unibet12).className='betLink';","");
  replace("link(board,'SHL hos Svenska Spel ↗',shlBetURL).className='betLink'","");
  replace("link(board,'SHL hos Unibet ↗',unibet12).className='betLink';E('small','18+ · Kontrollera priset på spelbolagets sida. Inga val förs över.',board)","E('small','18+ · Odds visas som information och kan vara fördröjda.',board)");
+ replace('Ange match, datum, antal, sektion och pris. Dela aldrig QR-kod, biljettnummer eller kontaktuppgifter offentligt. Använd arrangörens officiella överlåtelse eller vidareförsäljning. Insider verifierar inte biljetterna och hanterar inga betalningar.','Du får köpa och sälja egna matchbiljetter här. Ange match, datum, antal, sektion och pris. Svara på annonsen för att komma överens. Följ biljettutgivarens villkor och välj en säker överlåtelse. Dela aldrig QR-kod, biljettnummer eller kontaktuppgifter offentligt. Insider verifierar inte biljetter och hanterar inga betalningar.');
+ replace('Beskriv biljetten. Överlåtelse och betalning görs via arrangörens officiella tjänst, om den finns.','Beskriv din biljett och ange pris. Köpare kan svara på annonsen. Använd en säker överlåtelse enligt biljettutgivarens villkor.');
+ replace('Tillgång, priser och regler bestäms av arrangören. Köp och försäljning sker hos leverantören, inte i Insider.','Du kan också lägga ut egna biljetter till försäljning i forumet. Betalning sker utanför Insider; följ biljettutgivarens villkor.');
  replace('function forum9(){',client717+'function forum9(){');
  replace("const intro=E('p','',top)","const intro=E('p','',top);legalLink717(top,'Forumregler','/forumregler').className='rules717'");
  replace("async function send(t,p,done,err=notice){\n  if(sending)return","async function send(t,p,done,err=notice){\n  if(sending)return;const permitted=rulesPayload717(p);if(!permitted){err.textContent='Godkänn forumreglerna innan du publicerar.';return}p=permitted");
@@ -57,7 +60,7 @@ const escape717=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 const rules717=[
  ['Respektera andra','Diskutera hockey och håll god ton. Kritik mot prestationer är tillåten, men inte hot, hat, mobbning, trakasserier, diskriminering eller sexuellt kränkande innehåll.'],
  ['Skriv ansvarsfullt','Publicera inte någon annans personuppgifter, privata meddelanden, olagligt innehåll, skyddade artiklar, falska påståenden, spam, reklam eller länkar till spel om pengar. Använd aldrig forumet för lösenord, känsliga uppgifter eller betalningsuppgifter.'],
- ['Biljettforum','Beskriv vad som säljs sakligt. Använd endast klubbens eller biljettutgivarens godkända överlåtelsekanal. Inga betalningar, kontaktuppgifter eller biljettkoder får delas här. SHL Insider förmedlar inte betalning och verifierar inte biljetter.'],
+ ['Biljettforum','Privatpersoner får köpa och sälja sina egna oanvända matchbiljetter i biljettforumet. Ange match, datum, antal, sektion och pris. Intresserade kan svara på annonsen för att komma överens med säljaren. Följ biljettutgivarens villkor och använd den officiella överlåtelsen när den finns, eller en annan säker och tillåten överlåtelse. Dela inte QR-koder, biljettnummer, privata kontaktuppgifter eller betalningsuppgifter offentligt. SHL Insider hanterar inga betalningar och verifierar inte biljetter.'],
  ['Anmäl och blockera','Använd Anmäl vid ett inlägg eller en användare och Blockera för att slippa se dennes innehåll. Moderering kan innebära att innehåll tas bort eller deltagare stängs av. Vid akut hot, kontakta 112.'],
  ['Offentliga kommentarer','Inlägg, trådar, grupper, annonser och matchkommentarer kan ses av andra. Ta bort dina egna inlägg via forumet. Regelgodkännandet gäller denna version; nya regler kan kräva nytt godkännande.']
 ];

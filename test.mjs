@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Script} from 'node:vm';
 import worker,{readStanding,readSchedule} from './worker.js';
 const req=p=>new Request('https://example.test'+p);
-const accepted717=p=>p&&['post','register25'].includes(p.action)?{rulesVersion:'2026-12-22',...p}:p;
+const accepted717=p=>p&&['post','register25'].includes(p.action)?{rulesVersion:'2026-12-22b',...p}:p;
 const teams=['Färjestad BK','Frölunda HC','Skellefteå AIK','Örebro HK','IF Malmö Redhawks','Rögle BK','Växjö Lakers HC','Brynäs IF','Timrå IK','Luleå HF','Djurgårdens IF','IF Björklöven','Linköping HC','HV 71'];
 const row=c=>'<tr>'+c.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
 const standing='<title>SHL | stats.swehockey.se</title>'+teams.map((x,i)=>row([i+1,x,10,5,0,5,'20:20 (0)',0,15,0,0,0,0])).join('');
@@ -755,13 +755,25 @@ test('7.17: neutral oddsvisning, forumregler och webbsidor för integritet/rader
  const rules=Function('localStorage','confirm',code+';return rulesPayload717')({getItem:()=>stored,setItem:(k,v)=>stored=v},()=>{confirmCount++;return accepted});
  assert.equal(rules({action:'post',body:'Hej'}),null);
  assert.equal(rules({action:'vote'}).action,'vote');
- accepted=true;assert.equal(rules({action:'post'}).rulesVersion,'2026-12-22');
- assert.equal(rules({action:'register25'}).rulesVersion,'2026-12-22');assert.equal(confirmCount,2)
+ accepted=true;assert.equal(rules({action:'post'}).rulesVersion,'2026-12-22b');
+ assert.equal(rules({action:'register25'}).rulesVersion,'2026-12-22b');assert.equal(confirmCount,2)
 });
 test('7.17: saknat eller gammalt godkännande stoppas innan inlägg eller profil sparas',async()=>{
  const env={FORUM:{get(){throw Error('ingen lagring ska anropas')},idFromName(){throw Error('ingen lagring ska anropas')}}};
- for(const [action,version] of [['post',undefined],['register25','tidigare']]){
+ for(const [action,version] of [['post',undefined],['register25','2026-12-22']]){
   const r=await worker.fetch(new Request('https://example.test/api/forum?team=Grupper',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json',cookie:'__Host-fan='+crypto.randomUUID()},body:JSON.stringify({action,rulesVersion:version})}),env);
   assert.equal(r.status,403);assert.match((await r.json()).error,/Godkänn/)
  }
+});
+
+test('7.17 biljettrevision: privat vidareförsäljning är tillåten i regler, bekräftelse och biljettvy',async()=>{
+ const h=await (await worker.fetch(req('/'))).text();
+ assert.match(h,/Du får köpa och sälja egna matchbiljetter här/);
+ assert.match(h,/Du får köpa och sälja egna matchbiljetter i biljettforumet/);
+ assert.match(h,/Du kan också lägga ut egna biljetter till försäljning i forumet/);
+ assert.doesNotMatch(h,/Biljetter ska hanteras via officiella överlåtelsekanaler|Köp och försäljning sker hos leverantören, inte i Insider/);
+ const terms=await (await worker.fetch(req('/forumregler'))).text();
+ assert.match(terms,/Privatpersoner får köpa och sälja sina egna oanvända matchbiljetter/);
+ assert.match(terms,/SHL Insider hanterar inga betalningar och verifierar inte biljetter/);
+ assert.doesNotMatch(terms,/Använd endast klubbens/);
 });

@@ -33,7 +33,7 @@ SHL Insider är en fristående och inofficiell tjänst under utveckling. Statist
 - Poddar: dokumentera rättigheter för RSS, direkt ljudströmning, tillåtna inbäddningar och varumärken. Om okänt, överväg enbart originallänkar i butiksversionen. Ingen ny nedladdning eller kopiering av ljud införs.
 - Odds: kontrollera The Odds API/OddsPapi-avtalen, rätt att vidarevisa värden och källnamn, samt Google Plays regler. Spellänkar borttagna i 7.17, neutral oddsvisning är ännu inte ett godkännandebesked.
 - Foton: befintliga källor/CC-licenser finns i THIRD-PARTY-NOTICES.txt; granska alla ytterligare bild-, varumärkes- och personlighetsrättigheter.
-- Biljettforum: använd officiell överlåtelse; moderator måste hantera misstänkta annonser och avtal. Inga betalningar i tjänsten.
+- Biljettforum: privatpersoner får annonsera, köpa och sälja egna matchbiljetter i forumet. Följ biljettutgivarens villkor och rekommendera officiell överlåtelse när den finns. Moderator behöver hantera misstänkta annonser. Inga betalningar i tjänsten.
 - Utvecklare: besluta kontaktadress, aktiv moderering, dataskydd och ansvar; anslut/verifiera Firebase inför riktiga konton. Android och signerad AAB senare.
 
 ## Moderering – driftrutin som behöver bemannas

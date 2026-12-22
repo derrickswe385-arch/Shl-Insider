@@ -2,6 +2,7 @@
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Nytt i 7.17 – Förberedelse inför butikslansering
+- Förtydligade biljettregler (revision b): privatpersoner får annonsera, köpa och sälja egna matchbiljetter via forumet. Använd säker överlåtelse enligt biljettutgivarens villkor; appen hanterar inte betalningar. Nytt godkännande av forumreglerna krävs.
 - Inga direkta spellänkar: odds öppnar ett neutralt informationskort och 1/X/2, värden och källor finns kvar. Ingen spel- eller betaltjänst. Neutral oddsvisning är ännu inte godkänd av Google Play.
 - Forumregler, godkännande innan publicering eller skapande av forumprofil, och serverkontroll av regelversion. Anmälan och blockering finns kvar. Moderering kräver utsedd ansvarig och aktiv drift.
 - Offentliga, preliminära sidor för forumregler, integritetsinformation och radering. Kontaktadress och slutlig policy behöver godkännas innan konton och butikslansering. Konton är fortsatt oaktiverade.
@@ -39,7 +40,7 @@ Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i
 ## Nytt i 7.11
 - Bred ringlogga, synlig etikett Färgtema och större bottennavigation.
 - Fyra fotografiska genvägar (egen AI-genererad grafik, lokala optimerade WebP-bilder). Övriga befintliga funktioner nås via navigationen och hockeyspel på Hem.
-- Biljettforum med egen kategori och genväg från Biljett & shop. Privatannonser använder befintlig inläggsmodell, anmälan, blockering och moderering. Inga betalningar, biljettverifieringar eller privata kontaktuppgifter hanteras i Insider; använd officiella överlåtelsekanaler.
+- Biljettforum med egen kategori och genväg från Biljett & shop. Privatannonser använder befintlig inläggsmodell, anmälan, blockering och moderering. Inga betalningar, biljettverifieringar eller privata kontaktuppgifter hanteras i Insider; använd en säker överlåtelse enligt biljettutgivarens villkor.
 
 ## Nytt i 7.10
 - Samma elva snabbval med lokalt hostade Fluent Emoji 3D-ikoner (MIT; se THIRD-PARTY-NOTICES.txt).
