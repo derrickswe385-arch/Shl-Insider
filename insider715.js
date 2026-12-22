@@ -4,7 +4,25 @@ main:has(>.hero.search61){padding-top:27px}
 #main:has(>.hero.search61){padding-top:39px}
 main>.hero.search61{margin-top:0;margin-bottom:25px}
 main>.hero.search61+.shortcuts79{margin-top:0}
-main>.shortcuts79{margin-bottom:4px}
+/* En kompakt ishockeyrink bakom de befintliga fotogenvägarna. */
+main>.shortcuts79{
+ margin-bottom:4px;padding:9px;border:3px solid #fcfdff;border-radius:22px;
+ --rink-red:#c34d5a99;--rink-blue:#4785b9a6;--rink-ice1:#f6fcff;--rink-ice2:#dcebf2;
+ background:
+  radial-gradient(circle at 50% 50%,var(--rink-red) 0 2px,transparent 3px 25px,var(--rink-red) 26px 27px,transparent 28px),
+  radial-gradient(circle at 15% 23%,var(--rink-red) 0 2px,transparent 3px 16px,var(--rink-red) 17px 18px,transparent 19px),
+  radial-gradient(circle at 15% 77%,var(--rink-red) 0 2px,transparent 3px 16px,var(--rink-red) 17px 18px,transparent 19px),
+  radial-gradient(circle at 85% 23%,var(--rink-red) 0 2px,transparent 3px 16px,var(--rink-red) 17px 18px,transparent 19px),
+  radial-gradient(circle at 85% 77%,var(--rink-red) 0 2px,transparent 3px 16px,var(--rink-red) 17px 18px,transparent 19px),
+  linear-gradient(90deg,transparent 7%,var(--rink-red) 7% calc(7% + 1px),transparent calc(7% + 1px) calc(33.333% - 1px),var(--rink-blue) calc(33.333% - 1px) calc(33.333% + 1px),transparent calc(33.333% + 1px) calc(50% - 1px),var(--rink-red) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px) calc(66.667% - 1px),var(--rink-blue) calc(66.667% - 1px) calc(66.667% + 1px),transparent calc(66.667% + 1px) 93%,var(--rink-red) 93% calc(93% + 1px),transparent calc(93% + 1px)),
+  linear-gradient(150deg,var(--rink-ice1),var(--rink-ice2));
+ box-shadow:0 0 0 1px #9caebb,inset 0 0 0 2px #e4c675,0 3px 9px #132a4418;
+}
+:root[data-theme79=dark] main>.shortcuts79{
+ --rink-red:#e479858f;--rink-blue:#75b9ed9e;--rink-ice1:#243e53;--rink-ice2:#1b3042;
+ border-color:#879daf;box-shadow:0 0 0 1px #4c6176,inset 0 0 0 2px #b89a56,0 3px 9px #0005;
+}
+@media(max-width:650px){main>.shortcuts79{padding:6px;border-width:2px;border-radius:17px}}
 #main>.shortcutCredits713{margin-bottom:0}
 #main>.shortcutCredits713>summary{margin:0;padding:3px 0}
 #main>.odds9>summary{margin:0;padding:7px 0}
