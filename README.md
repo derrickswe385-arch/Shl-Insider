@@ -1,4 +1,4 @@
-# SHL Insider 7.6.1 · GitHub
+# SHL Insider 7.7 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
@@ -203,3 +203,8 @@ Extra foton från Wikimedia Commons visas som miniatyrer med beskärning i vyn. 
 
 Straffjakten ligger sist på Hem. Dra pucken i sidled och svep mot ett hörn. Med tangentbord flyttar skift och vänster/höger pucken, pilarna siktar och mellanslag skjuter. Målvakten reagerar snabbare för varje mål. Efter första målet kan en back blockera och efter det andra försvarar backen varje försök.
 Färjestad har även ett eget val för VF Hockey i poddspelaren. Utblick använder första svar med aktuella internationella rubriker från Hockeyresultat, SVT eller Hockeysverige.
+
+## 7.7 · Läktaren och Straffjakten
+
+Läktaren visar trådstartare, antal svar och senaste inlägg. Utblick finns bara i Hockeybladet.
+Tryck på en medspelare för att passa. Dra pucken i sidled för att dribbla. Håll minst en halv sekund och svep mot målet för slagskott. På tangentbord passar 1–3 till spelarna från vänster i startformationen och S ger slagskott.
