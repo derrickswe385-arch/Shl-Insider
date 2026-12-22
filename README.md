@@ -1,4 +1,4 @@
-# SHL Insider 7.0 · GitHub
+# SHL Insider 7.1 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
@@ -84,3 +84,6 @@ Skapa en slumpmässig hemlighet med minst 32 tecken i en lösenordshanterare och
 Veckans kommentarer visar upp till 40 aktuella svar och nyhetskommentarer per lag från måndag svensk tid. Veckoskiftet raderar inga trådar. Hockeybladet har gemensamma gillningar per artikel och lag under 90 dagar och en forumtråd per kommenterad artikel. Första kommentaren startar tråden och omfattas av samma regler som andra trådar.
 
 Inkorgen på enheten sparar upp till 40 nya eller ändrade träffar. Öppning markerar raden som läst. Samma länk samlas på en rad. Aviseringar kräver att bevakningens notiser är på. Alla träffar kan visas direkt i Bevakningar. Rörelsen följer enhetens inställning för minskad rörelse.
+
+## 7.1
+Notisinställningar finns i inkorgen. Nya bevakningar öppnar sina träffar automatiskt. Resultatrader landar nerifrån och upp. Videokort krymper lätt nära skärmkanterna, utom när spelaren är öppen. Minskad rörelse stänger av effekterna. Forum och nyhetskommentarer har inget separat regelgodkännande. Moderering, anmälan och blockering finns kvar.
