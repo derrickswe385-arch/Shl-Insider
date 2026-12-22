@@ -116,7 +116,7 @@ function accountPage712(){
    btn(actions,'Öppna forumprofil',()=>nav22('Forum'),true);
    btn(actions,'Logga ut',async()=>{try{account712=await accountRequest712('logout');draw()}catch(e){status.textContent=e.message}});
    const status=E('p','',area);status.role='status';status.className='acctStatus712';
-   const del=E('details','',area);E('summary','Radera mitt konto',del);text(del,'Ditt konto, din forumprofil och dina egna inlägg och annonser raderas. Trådar du startat och svaren i dem kan också tas bort. Åtgärden går inte att ångra.');
+   const del=E('details','',area);E('summary','Radera mitt konto',del);text(del,'Ditt konto, din forumprofil, ditt spelrekord och dina egna inlägg och annonser raderas. Trådar du startat och svaren i dem kan också tas bort. Åtgärden går inte att ångra.');
    const pw=E('input','',del);pw.type='password';pw.autocomplete='current-password';pw.placeholder='Bekräfta ditt lösenord';pw.ariaLabel='Bekräfta ditt lösenord';
    const b=btn(del,'Radera konto permanent',async()=>{if(!pw.value||!confirm('Vill du verkligen radera ditt konto och forumdata permanent?'))return;b.disabled=true;const password=pw.value;pw.value='';try{account712=await accountRequest712('delete',{password});draw()}catch(e){status.textContent=e.message}finally{b.disabled=false}});b.className='accountDelete712';return
   }

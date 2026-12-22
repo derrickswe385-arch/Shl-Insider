@@ -1,5 +1,11 @@
-# SHL Insider 7.19 · GitHub
+# SHL Insider 7.20 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
+
+## Nytt i 7.20
+- Straffjakten: tre missar avslutar omgången, fler backar vid 1/3/6/10 mål och snabbare målvakt. Medspelarna söker fria passningslägen. Vid fem mål kastar en motståndarspelare hjälmen i en kort animation.
+- Rankade omgångar knyts till befintlig gästprofil eller verifierat kontos forumsnamn. Målarrekord och assist sparas i den globala topp 10-listan, med verifiering av den deterministiska spelomgången på servern. Träningsläge utan profil sparar bara lokalt. Spelomgången har ett säkerhetstak på 12 minuters aktiv speltid.
+- Spelrekord tas bort vid avslutad gästprofil eller kontoradering. Rankings kräver aktiv profil.
+- Kontroll av spelhändelserna motverkar enkla falska scorevärden; automatiserad spelning kan inte uteslutas.
 
 ## Nytt i 7.19
 - Firebase Authentication på gratisplan, privat pilotläge med en enda godkänd e-postadress. Inga nya betalplaner.
@@ -69,7 +75,7 @@ Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in projektfilerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.19 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.20 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
 
 ## Nytt i 6.7
