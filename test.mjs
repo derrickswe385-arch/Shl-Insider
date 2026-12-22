@@ -10,10 +10,10 @@ const schedule='<title>SHL | stats.swehockey.se</title>'+Array.from({length:14},
 test('14 lag och korrekt måldata',()=>{let a=readStanding(standing);assert.equal(a.length,14);assert.equal(a[0].gf,20);assert.equal(a[0].p,15)});
 test('Matcher med datum som ärvs från föregående rad',()=>{let a=readSchedule(schedule);assert.equal(a.length,14);assert.equal(a[1].as,0);assert.equal(a[1].date,'2026-12-20T14:15:00.000Z')});
 test('Felaktig HTML får inte bli statistik',()=>{assert.throws(()=>readStanding('<html>'));assert.throws(()=>readSchedule('<html>'))});
-test('Startsidans JS och API utan oddsnyckel',async()=>{let r=await worker.fetch(req('/'));assert.equal(r.status,200);let h=await r.text();new Script(h.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(h.includes("Version 7.12"));assert.equal((await (await worker.fetch(req('/api/odds'))).json()).configured,false)});
+test('Startsidans JS och API utan oddsnyckel',async()=>{let r=await worker.fetch(req('/'));assert.equal(r.status,200);let h=await r.text();new Script(h.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(h.includes("Version 7.13"));assert.equal((await (await worker.fetch(req('/api/odds'))).json()).configured,false)});
 test('Serverns routes med kontrollerade svar',async()=>{let old=globalThis.fetch;globalThis.fetch=async u=>{let s=String(u);if(s.includes('/Standings/'))return new Response(standing);if(s.includes('/Schedule/'))return new Response(schedule);if(s.includes('/api/articles/rss'))return new Response('<rss><channel><item><title>Test</title></item></channel></rss>');return new Response('Blocked',{status:403})};try{let t=await worker.fetch(req('/api/table?season=2027'));assert.equal(t.status,200);assert.equal((await t.json()).rows.length,14);let g=await worker.fetch(req('/api/games?season=2027'));assert.equal((await g.json()).games.length,14);let n=await worker.fetch(req('/api/news?q=Test'));assert.match(await n.text(),/<title>Test<\/title>/)}finally{globalThis.fetch=old}});
 test('Oddsnyckel avvisad och lyckad anslutning utan läckage',async()=>{let old=globalThis.fetch;try{globalThis.fetch=async()=>new Response('private-secret',{status:401});let d=await (await worker.fetch(req('/api/odds'),{ODDS_API_KEY:'private-secret'})).json();assert.equal(d.configured,true);assert.match(d.error,/avvisade/);assert.doesNotMatch(JSON.stringify(d),/private-secret/);globalThis.fetch=async()=>Response.json([]);d=await (await worker.fetch(req('/api/odds'),{ODDS_API_KEY:'private-secret'})).json();assert.equal(d.configured,true);assert.deepEqual(d.games,[])}finally{globalThis.fetch=old}});
-test('Välkomstbild och version',async()=>{let r=await worker.fetch(req('/hero.webp'));assert.equal(r.headers.get('content-type'),'image/webp');let v=Buffer.from(await r.arrayBuffer());assert.equal(v.subarray(8,12).toString(),'WEBP');let h=await (await worker.fetch(req('/api/health'))).json();assert.equal(h.version,'7.12');assert.equal(h.oddsConfigured,false)});
+test('Välkomstbild och version',async()=>{let r=await worker.fetch(req('/hero.webp'));assert.equal(r.headers.get('content-type'),'image/webp');let v=Buffer.from(await r.arrayBuffer());assert.equal(v.subarray(8,12).toString(),'WEBP');let h=await (await worker.fetch(req('/api/health'))).json();assert.equal(h.version,'7.13');assert.equal(h.oddsConfigured,false)});
 test('Tillåtna klubbflöden, sociala flöden och felaktigt flöde',async()=>{let old=globalThis.fetch,urls=[];globalThis.fetch=async (u,o)=>{urls.push([String(u),o.cf.cacheTtl]);return new Response(String(u).includes('youtube')?'<feed><entry><title>Klipp</title></entry></feed>':'<rss version="2.0"><channel><item><title>Nyhet</title></item></channel></rss>')};try{let c=await worker.fetch(req('/api/news?feed=club&team='+encodeURIComponent('Färjestad BK')+'&fresh=1'));assert.equal(c.status,200);assert.deepEqual(urls[0],['https://www.farjestadbk.se/api/articles/rss',0]);assert.equal((await worker.fetch(req('/api/news?feed=club&team=bad'))).status,400);assert.equal((await worker.fetch(req('/api/social?feed=shl'))).status,200);globalThis.fetch=async()=>new Response('<html>error</html>');assert.equal((await worker.fetch(req('/api/news?feed=shl'))).status,502)}finally{globalThis.fetch=old}});
 test('Oddsnyckel läses även från tidigare vanliga variabelnamn',async()=>{let r=await worker.fetch(req('/api/health'),{THE_ODDS_API_KEY:'secret'});let d=await r.json();assert.equal(d.oddsConfigured,true);assert.equal(d.oddsBinding,'THE_ODDS_API_KEY');assert.doesNotMatch(JSON.stringify(d),/secret/)});
 test('Sökning och bevakning matchar text och lag, inte irrelevanta nyheter',async()=>{let h=await (await worker.fetch(req('/'))).text();let js=h.match(/<script>([\s\S]*?)<\/script>/)[1];let code=js.slice(js.indexOf('const CLUBS='),js.indexOf(';const defaultTeams='))+';'+js.slice(js.indexOf('function words('),js.indexOf('async function collectNews('));let f=new Script(code+';({matchesQuery,matchesTeam,selectNews})').runInNewContext();let date=new Date().toISOString(),a={title:'Färjestad värvar en ny forward',description:'Spelaren ansluter',date,url:'https://a.test'},b={title:'Malmö förlorade matchen',description:'',date,url:'https://b.test'},c={title:'Tränarna om lördagen',description:'',club:'Färjestad BK',date,url:'https://c.test'};assert.equal(f.matchesQuery(a,'nya spelare'),true);assert.equal(f.matchesQuery(b,'nya spelare'),false);assert.equal(f.matchesQuery(a,'Linus Johansson'),false);assert.equal(f.matchesTeam(c,'Färjestad BK'),true);assert.equal(f.selectNews([a,b,c],'Färjestad BK','nya spelare',7).length,1);assert.equal(f.selectNews([a,b,c],'Färjestad BK','Linus Johansson',7).length,0)});
@@ -479,7 +479,7 @@ test('7.9: tema, genvägar, nya flikar och matchinfo bevarar de ursprungliga fun
  const h=await (await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
  new Script(js);
  for(const key of ['theme79','homeShortcuts79','tickets79','brak79','outsider79','matchExtra79','shoot21','forum9','searchHome','wire21'])assert.ok(js.includes(key),key);
- assert.match(h,/data-theme79=dark/);assert.match(h,/Version 7\.12/);assert.match(js,/my\.tickster\.com\/sv\/account\/login/);
+ assert.match(h,/data-theme79=dark/);assert.match(h,/Version 7\.13/);assert.match(js,/my\.tickster\.com\/sv\/account\/login/);
  const route=js.slice(js.indexOf('function route22()'),js.indexOf('function nav22('));
  for(const name of ['Biljetter','Skitbraket','Outsider']){
  const loc={hash:'#'+name.toLowerCase(),search:''};assert.equal(Function('location','groupRoute22',route+';return route22()')(loc,()=>''),name);
@@ -617,4 +617,58 @@ test('7.12: verifierade konton delar samma forumsnamn och inlägg på olika enhe
   const del=await account('delete',{password:'password123'},b);assert.equal(del.status,200);assert.equal(deleted,true);
   assert.equal((await(await forum('Färjestad BK','')).json()).posts.length,0);
  }finally{globalThis.fetch=previous;for(const {db} of rooms.values())db.close()}
+});
+
+test('7.13: en nyhet per kontraktsförlängning, fler ursprungliga källor och skilda händelser',async()=>{
+ const h=await (await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
+ const code=js.slice(js.indexOf('const CLUBS='),js.indexOf(';const defaultTeams='))+';'+js.slice(js.indexOf('function words('),js.indexOf('function parseArchiveRSS('));
+ const f=new Script(code+';({selectNews,clusterNews713,CLUBS})').runInNewContext({URL});
+ const d=new Date().toISOString(),y=new Date(Date.now()-86400000).toISOString(),old=new Date(Date.now()-10*86400000).toISOString();
+ const make=(title,i,description='',extra={})=>({title,description,date:d,url:'https://test.example/'+i,source:'Källa '+i,direct:true,...extra});
+ const official=make('Cam Abbott förlänger med Färjestad till 2030',1,'Nytt kontrakt för tränaren.',{club:'Färjestad BK',date:y});
+ const duplicates=[
+  make('Färjestad förlänger med Cam Abbott efter succén',2),
+  make('Klart: Abbott stannar i Färjestad',3,'Cam Abbott blir kvar på ett förlängt kontrakt.'),
+  make('Färjestad leder SHL – Cam Abbott förlänger till 2030',4),
+  {...official,url:official.url+'?utm_source=feed',type:'archive',direct:false},
+ ];
+ const distinct=[
+  make('Cam Abbott kommenterar Färjestads kontraktsförlängning',5),
+  make('Cam Abbott lämnar Färjestad',6),
+  make('Färjestad förlänger med Chris Abbott',7),
+  make('Cam Abbott förlänger med Färjestad',8,'Ett tidigare besked.',{date:old}),
+  make('Färjestad förlänger med Linus Johansson',9),
+  make('Färjestad värvar en back',10),
+  make('Färjestad förlänger med en sponsor',11),
+  make('Färjestad förlänger med Cam Abbott till 2032',12)
+ ];
+ let result=f.selectNews([official,...duplicates,...distinct],'Färjestad BK','',30);
+ const main=result.find(a=>a.url===official.url);
+ assert.ok(main);assert.equal(main.related713?.length,3);
+ assert.deepEqual(Array.from(main.related713.map(a=>a.url)).sort(),duplicates.slice(0,3).map(a=>a.url).sort());
+ for(const a of distinct)assert.ok(result.some(x=>x.url===a.url),a.title);
+ assert.equal(result.length,1+distinct.length);
+ // Same name, same announcement, different club in all-league feed is not merged.
+ const otherClub=make('Rögle förlänger med Cam Abbott',13);
+ result=f.clusterNews713([official,otherClub],'','',f.CLUBS);assert.equal(result.length,2);
+});
+test('7.13: riktiga foton i alla elva snabbval, fotokrediter och kortare matchband',async()=>{
+ const h=await(await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
+ new Script(js);
+ const shortcuts=js.slice(js.indexOf('function homeShortcuts79('),js.indexOf('function tonight710('));
+ assert.match(shortcuts,/pic.src='\/shortcut\/713\/|pic.src='\/shortcut\/713\/'/);
+ assert.match(shortcuts,/Fotokällor/);assert.match(shortcuts,/Mikael Hervestad/);assert.match(shortcuts,/creativecommons.org\/licenses\/by-sa\/4.0/);
+ for(const key of ['hockey','news','shirt','stats','media','forum','bell','ticket','fire','globe','goal','outsider']){
+  const r=await worker.fetch(req('/shortcut/713/'+key+'.webp'));assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/webp');assert.equal(Buffer.from(await r.arrayBuffer()).subarray(8,12).toString(),'WEBP');
+ }
+ assert.equal((await worker.fetch(req('/shortcut/713/invalid.webp'))).status,404);
+ assert.match(h,/\.band \.fixture\{padding:2px 4px/);assert.match(h,/\.glow9:before\{animation:orbit9 1.65s linear 1\}/);assert.match(js,/clearTimeout\(glowTimer713\)/);
+ assert.match(js,/Fler källor \(/);
+});
+test('7.13: bevakningar skickar inte en ny notis när samma händelse byter huvudkälla',async()=>{
+ const h=await(await worker.fetch(req('/'))).text(),diff=Function(h.slice(h.indexOf('function diff14'),h.indexOf('const cache14'))+';return diff14')();
+ const a={url:'https://a',title:'Cam Abbott förlänger'},b={url:'https://b',title:'Abbott stannar'};
+ let first=diff(null,[a]);assert.equal(first.updates.length,0);
+ let second=diff(first.seen,[{...b,related713:[a]}]);assert.equal(second.updates.length,0);
+ let third=diff(second.seen,[{...a,related713:[b]}]);assert.equal(third.updates.length,0);
 });

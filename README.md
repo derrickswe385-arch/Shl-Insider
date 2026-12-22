@@ -1,5 +1,10 @@
-# SHL Insider 7.12 · GitHub
+# SHL Insider 7.13 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
+
+## Nytt i 7.13
+- Matchbanderollen har kompakta matchkort och tätare oddsrad (samma matchfunktioner och bookmakeretiketter). Loggan är något mindre. Favoritlagets röda slinga gör ett varv på 1,65 sekunder och avslutas automatiskt; reducerad rörelse respekteras.
+- Samtliga elva snabbval och Outsiders sidhuvud visar riktiga arkivfotografier från Wikimedia Commons, beskurna och konverterade till WebP. Källor, fotografer och licenser visas via **Fotokällor** på Hem, i den relevanta sidvyn och i THIRD-PARTY-NOTICES.txt. Bilderna illustrerar funktionen, inte dagens aktuella matcher eller laguppställningar. CC BY-SA-derivat behåller respektive originallicens.
+- Nyheter grupperas konservativt efter normaliserad länk, liknande rubrik, händelsetyp, person, lag och tidsfönster. Övriga ursprungsartiklar om samma händelse kan öppnas under **Fler källor**. Separata händelser och tydliga uppföljningar ska fortsatt synas. Regeln är heuristisk, inte en garanti; olika formuleringar kan fortfarande ge enstaka dubbletter. Bevakningar undviker även en ny avisering vid byte av huvudkälla om gruppen redan är känd.
 
 ## Nytt i 7.12
 - Alla elva snabbval är tillbaka som kompakta fotokort, med egen genererad hockeygrafik. AI-fältet är mindre. Matchcenter visar nästa match, därefter tre kommande matcher och tre resultat i expanderbara vyer. Arena, väder och resedetaljer finns under nästa match.
@@ -35,7 +40,7 @@ Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in projektfilerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.12 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.13 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
 
 ## Nytt i 6.7
