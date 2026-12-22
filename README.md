@@ -1,4 +1,4 @@
-# SHL Insider 7.3 · GitHub
+# SHL Insider 7.4 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
@@ -104,3 +104,27 @@ Fotografens namn under varje bild länkar till originalet. Bilderna har skalats 
 * Rolandhino1, Djurgården–Färjestad 2019, CC BY-SA 4.0. [01](https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_01.jpg), [24](https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_24.jpg), [30](https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_30.jpg).
 * Mats_faldt, [Craig Schira and Sebastian Stålberg](https://commons.wikimedia.org/wiki/File:Craig_Schira_and_Sebastian_St%C3%A5lberg.jpg), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 * Bene Riobó, [Färjestad–Brynäs](https://commons.wikimedia.org/wiki/File:F%C3%A4rjestad_BK_vs_Bryn%C3%A4s_IF.jpg), CC BY-SA 4.0.
+
+## 7.4 · Klubbilder och Läktaren
+
+Nya öppna grupper ligger i Grupper i moderatorvyn. Äldre grupper ligger kvar under ursprungsklubben. Fästa rum, täthet och startsortering sparas på enheten.
+
+Matchbilderna är skalade till WebP och beskärs i vyn. Varje bearbetad bild har samma licens som originalet.
+
+* [Tekning · Björklöven–Rögle, Allsvenskan](https://commons.wikimedia.org/wiki/File:Bj%C3%B6rkl%C3%B6ven-R%C3%B6gle_08.jpg) · Giåm · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
+* [Örebro–Rögle · Kvalserien 2014](https://commons.wikimedia.org/wiki/File:Shl_%C3%96rebro_%2880285833%29.jpeg) · Daniel · CC0
+* [Malmö–Frölunda 2025](https://commons.wikimedia.org/wiki/File:Malm%C3%B6_Redhawks_-_Fr%C3%B6lunda_HC_28-12-2025_SHL.jpg) · DenSportgladeSkåningen · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+* [Växjö firar SM-guldet 2015](https://commons.wikimedia.org/wiki/File:Sm_guld_2015.jpg) · PutteA · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+* [Lakers Lakejer · Växjö–Luleå 2013](https://commons.wikimedia.org/wiki/File:STR131024JL060.jpg) · Jonas Ljungdahl / PutteA · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+* [SM-final · Skellefteå–Luleå 2013](https://commons.wikimedia.org/wiki/File:SAIK_-_LHF_SM-final_2013_Match_1.jpg) · P.Lindgren · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+* [Brynäs–Timrå · Matchkväll i Gävle](https://commons.wikimedia.org/wiki/File:Game_photo_%288257311712%29.jpg) · Johan Hansson · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
+* [HV71 firar SM-guld](https://commons.wikimedia.org/wiki/File:HV71_SM-Guld.jpg) · Yakealb · CC0
+* [Björklöven i båset](https://commons.wikimedia.org/wiki/File:Bj%C3%B6rkl%C3%B6ven_08.JPG) · Egon Eagle · Public domain
+* [Skellefteås segertåg 2014](https://commons.wikimedia.org/wiki/File:NortPowerSkellefte2014.jpg) · Enar Nordvik · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+* [Örebro–Modo 2013](https://commons.wikimedia.org/wiki/File:2013-10-05_Action_02.jpg) · Calle Eklund/V-wolf · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+* [Brynäs–Färjestad 2026](https://commons.wikimedia.org/wiki/File:Bryn%C3%A4s_-_F%C3%A4rjestad_27.jpg) · Mikael Hervestad · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+* [Frölunda–HV71 2012](https://commons.wikimedia.org/wiki/File:Fr%C3%B6lunda_HC-HV_71_18_februari_2012_%284%29.jpg) · J 1982 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+* [AIK–Linköping 2012](https://commons.wikimedia.org/wiki/File:AIK_-_Link%C3%B6ping_2012.jpg) · Anders Henrikson · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
+* [Jakub Vrána · Linköping 2014](https://commons.wikimedia.org/wiki/File:Jakub_Vr%C3%A1na_2014.jpg) · LHC1976 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+* [Mika Pyörälä · Timrå](https://commons.wikimedia.org/wiki/File:MikaPy%C3%B6r%C3%A4l%C3%A4Timr%C3%A5.jpg) · Hans Lindqvist · Public domain
+* [David Liffiton · Malmö 2015](https://commons.wikimedia.org/wiki/File:2015-03-21_Leksands_IF%E2%80%93Malm%C3%B6_Redhawks_David_Liffiton_01.jpg) · Calle Eklund/V-wolf · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
