@@ -1,10 +1,18 @@
-# SHL Insider 7.8 · GitHub
+# SHL Insider 7.9 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
+
+## Nytt i 7.9
+- Mörkt/ljust/automatiskt färgtema sparas lokalt. Ny ordlogga med ring och tydligare kontraster.
+- Kompakt funktionsöversikt på Hem, dagens samtliga SHL-matcher, matchform, inbördes möten och lagstatistik.
+- Biljett & shop: officiella klubb-/leverantörslänkar. MyTickster vidareförsäljning och överlåtelse fungerar bara där arrangören aktiverat alternativet. Ingen betalning sker i Insider.
+- Skitbraket är ett separat matchrum i hemmalagets befintliga forumobjekt. En serverkontrollerad tiominutersgräns utgår från Swehockeys bekräftade Final Score och Last update; den kan inte förlängas efter att rummet först verifierats. Tidsstämpeln kan skilja sig från själva slutsignalen; utan bekräftelse hålls rummet stängt. Inlägg kan rapporteras, blockeras och modereras i befintliga moderatorvyn. Forumobjektet FORUM måste vara aktivt.
+- Outsider: daterat urval från förbundets decembertrupp och internationella käll-/statistiklänkar. Ingen komplett aktuell internationell spelarstatistik utlovas utan licensierad data.
+- Originalfunktioner, odds och klubbval är oförändrade. Version 7.9 använder den nya modulen insider79.js i samma katalog som worker.js.
 
 ## Uppdatera
 1. Extrahera paketet på datorn.
-2. Välj Add file → Upload files och dra in de sju filerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 6.7 och workersAI på /api/health.
+2. Välj Add file → Upload files och dra in projektfilerna direkt i projektets rot på main. Välj Commit changes.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.9 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
 
 ## Nytt i 6.7

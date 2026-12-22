@@ -10,10 +10,10 @@ const schedule='<title>SHL | stats.swehockey.se</title>'+Array.from({length:14},
 test('14 lag och korrekt måldata',()=>{let a=readStanding(standing);assert.equal(a.length,14);assert.equal(a[0].gf,20);assert.equal(a[0].p,15)});
 test('Matcher med datum som ärvs från föregående rad',()=>{let a=readSchedule(schedule);assert.equal(a.length,14);assert.equal(a[1].as,0);assert.equal(a[1].date,'2026-12-20T14:15:00.000Z')});
 test('Felaktig HTML får inte bli statistik',()=>{assert.throws(()=>readStanding('<html>'));assert.throws(()=>readSchedule('<html>'))});
-test('Startsidans JS och API utan oddsnyckel',async()=>{let r=await worker.fetch(req('/'));assert.equal(r.status,200);let h=await r.text();new Script(h.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(h.includes("Version 7.8"));assert.equal((await (await worker.fetch(req('/api/odds'))).json()).configured,false)});
+test('Startsidans JS och API utan oddsnyckel',async()=>{let r=await worker.fetch(req('/'));assert.equal(r.status,200);let h=await r.text();new Script(h.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(h.includes("Version 7.9"));assert.equal((await (await worker.fetch(req('/api/odds'))).json()).configured,false)});
 test('Serverns routes med kontrollerade svar',async()=>{let old=globalThis.fetch;globalThis.fetch=async u=>{let s=String(u);if(s.includes('/Standings/'))return new Response(standing);if(s.includes('/Schedule/'))return new Response(schedule);if(s.includes('/api/articles/rss'))return new Response('<rss><channel><item><title>Test</title></item></channel></rss>');return new Response('Blocked',{status:403})};try{let t=await worker.fetch(req('/api/table?season=2027'));assert.equal(t.status,200);assert.equal((await t.json()).rows.length,14);let g=await worker.fetch(req('/api/games?season=2027'));assert.equal((await g.json()).games.length,14);let n=await worker.fetch(req('/api/news?q=Test'));assert.match(await n.text(),/<title>Test<\/title>/)}finally{globalThis.fetch=old}});
 test('Oddsnyckel avvisad och lyckad anslutning utan läckage',async()=>{let old=globalThis.fetch;try{globalThis.fetch=async()=>new Response('private-secret',{status:401});let d=await (await worker.fetch(req('/api/odds'),{ODDS_API_KEY:'private-secret'})).json();assert.equal(d.configured,true);assert.match(d.error,/avvisade/);assert.doesNotMatch(JSON.stringify(d),/private-secret/);globalThis.fetch=async()=>Response.json([]);d=await (await worker.fetch(req('/api/odds'),{ODDS_API_KEY:'private-secret'})).json();assert.equal(d.configured,true);assert.deepEqual(d.games,[])}finally{globalThis.fetch=old}});
-test('Välkomstbild och version',async()=>{let r=await worker.fetch(req('/hero.webp'));assert.equal(r.headers.get('content-type'),'image/webp');let v=Buffer.from(await r.arrayBuffer());assert.equal(v.subarray(8,12).toString(),'WEBP');let h=await (await worker.fetch(req('/api/health'))).json();assert.equal(h.version,'7.8');assert.equal(h.oddsConfigured,false)});
+test('Välkomstbild och version',async()=>{let r=await worker.fetch(req('/hero.webp'));assert.equal(r.headers.get('content-type'),'image/webp');let v=Buffer.from(await r.arrayBuffer());assert.equal(v.subarray(8,12).toString(),'WEBP');let h=await (await worker.fetch(req('/api/health'))).json();assert.equal(h.version,'7.9');assert.equal(h.oddsConfigured,false)});
 test('Tillåtna klubbflöden, sociala flöden och felaktigt flöde',async()=>{let old=globalThis.fetch,urls=[];globalThis.fetch=async (u,o)=>{urls.push([String(u),o.cf.cacheTtl]);return new Response(String(u).includes('youtube')?'<feed><entry><title>Klipp</title></entry></feed>':'<rss version="2.0"><channel><item><title>Nyhet</title></item></channel></rss>')};try{let c=await worker.fetch(req('/api/news?feed=club&team='+encodeURIComponent('Färjestad BK')+'&fresh=1'));assert.equal(c.status,200);assert.deepEqual(urls[0],['https://www.farjestadbk.se/api/articles/rss',0]);assert.equal((await worker.fetch(req('/api/news?feed=club&team=bad'))).status,400);assert.equal((await worker.fetch(req('/api/social?feed=shl'))).status,200);globalThis.fetch=async()=>new Response('<html>error</html>');assert.equal((await worker.fetch(req('/api/news?feed=shl'))).status,502)}finally{globalThis.fetch=old}});
 test('Oddsnyckel läses även från tidigare vanliga variabelnamn',async()=>{let r=await worker.fetch(req('/api/health'),{THE_ODDS_API_KEY:'secret'});let d=await r.json();assert.equal(d.oddsConfigured,true);assert.equal(d.oddsBinding,'THE_ODDS_API_KEY');assert.doesNotMatch(JSON.stringify(d),/secret/)});
 test('Sökning och bevakning matchar text och lag, inte irrelevanta nyheter',async()=>{let h=await (await worker.fetch(req('/'))).text();let js=h.match(/<script>([\s\S]*?)<\/script>/)[1];let code=js.slice(js.indexOf('const CLUBS='),js.indexOf(';const defaultTeams='))+';'+js.slice(js.indexOf('function words('),js.indexOf('async function collectNews('));let f=new Script(code+';({matchesQuery,matchesTeam,selectNews})').runInNewContext();let date=new Date().toISOString(),a={title:'Färjestad värvar en ny forward',description:'Spelaren ansluter',date,url:'https://a.test'},b={title:'Malmö förlorade matchen',description:'',date,url:'https://b.test'},c={title:'Tränarna om lördagen',description:'',club:'Färjestad BK',date,url:'https://c.test'};assert.equal(f.matchesQuery(a,'nya spelare'),true);assert.equal(f.matchesQuery(b,'nya spelare'),false);assert.equal(f.matchesQuery(a,'Linus Johansson'),false);assert.equal(f.matchesTeam(c,'Färjestad BK'),true);assert.equal(f.selectNews([a,b,c],'Färjestad BK','nya spelare',7).length,1);assert.equal(f.selectNews([a,b,c],'Färjestad BK','Linus Johansson',7).length,0)});
@@ -474,3 +474,41 @@ test('Frivillig profil, registrering, gäst, namnskydd och avslut',async()=>{
  assert.equal((await (await call(a,undefined,'Grupper')).json()).profile25,'')
  assert.equal((await call(b,reg,'Grupper')).status,200)
 })
+
+test('7.9: tema, genvägar, nya flikar och matchinfo bevarar de ursprungliga funktionerna',async()=>{
+ const h=await (await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
+ new Script(js);
+ for(const key of ['theme79','homeShortcuts79','tickets79','brak79','outsider79','matchExtra79','shoot21','forum9','searchHome','wire21'])assert.ok(js.includes(key),key);
+ assert.match(h,/data-theme79=dark/);assert.match(h,/Version 7\.9/);assert.match(js,/my\.tickster\.com\/sv\/account\/login/);
+ const route=js.slice(js.indexOf('function route22()'),js.indexOf('function nav22('));
+ for(const name of ['Biljetter','Skitbraket','Outsider']){
+ const loc={hash:'#'+name.toLowerCase(),search:''};assert.equal(Function('location','groupRoute22',route+';return route22()')(loc,()=>''),name);
+ }
+});
+
+test('Skitbraket: bekräftat slutresultat och lokal tidsstämpel krävs, även sommartid',async()=>{
+ const {matchFinal79}=await import('./worker.js');
+ let now=Date.parse('2026-12-19T18:00:00Z');
+ assert.equal(matchFinal79('<div>Final Score</div><h2>Last update:&nbsp;2026-12-19 18:12:55</h2>',now),Date.parse('2026-12-19T17:12:55Z'));
+ assert.equal(matchFinal79('<div>Final Score</div><h2>Last update: 2026-07-01 20:05:01</h2>',now),Date.parse('2026-07-01T18:05:01Z'));
+ assert.equal(matchFinal79('<div>3rd period</div><h2>Last update: 2026-12-19 18:12:55</h2>',now),null);
+ assert.equal(matchFinal79('<div>Final Score</div><h2>Last update: 2026-12-21 18:12:55</h2>',now),null);
+});
+
+test('Skitbraket: delat rum, separata kommentarer, låst slut, inga otillåtna svar, rapportering',async()=>{
+ const db=new DatabaseSync(':memory:'),room=new HockeyForum({storage:{sql:{exec(q,...args){if(q.startsWith('CREATE'))return db.exec(q);return {toArray:()=>db.prepare(q).all(...args)}}}}});
+ const call=(payload,who='a')=>room.fetch(new Request('https://forum.internal/',{method:'POST',body:JSON.stringify({payload,who,bucket:who+'bucket',team:'Färjestad BK'})}));
+ const id='1234567',now=Date.now(),afterMatch79={id,final:now-60000};
+ let d=await (await call({action:'list',afterMatch79})).json();assert.equal(d.closeAt,afterMatch79.final+600000);
+ const r=await call({action:'post',nick:'Supporter',body:'Bra match!',afterMatch79});assert.equal(r.status,200);d=await r.json();assert.equal(d.posts.length,1);const post=d.posts[0].id;
+ assert.equal((await (await call({action:'list'})).json()).posts.length,0);
+ assert.equal((await (await call({action:'list',afterMatch79},'b')).json()).posts[0].body,'Bra match!');
+ assert.equal((await call({action:'post',id:post,nick:'Supporter2',body:'Försök svara'},'b')).status,403);
+ assert.equal((await call({action:'flag',id:post,reason:'Test'},'b')).status,200);
+ assert.equal((await (await call({action:'list',afterMatch79},'b')).json()).posts.length,0);
+ assert.equal((await (await call({action:'moderate'},'moderator')).json()).reports.length,1);
+ assert.equal((await call({action:'post',nick:'Supporter2',body:'För sent',afterMatch79:{id:'7654321',final:now-601000}},'b')).status,403);
+ db.prepare('UPDATE matchWindows79 SET closes=? WHERE mid=?').run(now-1,id);
+ assert.equal((await call({action:'post',nick:'Supporter2',body:'Kan inte öppna igen',afterMatch79:{id,final:Date.now()}},'b')).status,403);
+ db.close();
+});
