@@ -11,10 +11,10 @@ const schedule='<title>SHL | stats.swehockey.se</title>'+Array.from({length:14},
 test('14 lag och korrekt måldata',()=>{let a=readStanding(standing);assert.equal(a.length,14);assert.equal(a[0].gf,20);assert.equal(a[0].p,15)});
 test('Matcher med datum som ärvs från föregående rad',()=>{let a=readSchedule(schedule);assert.equal(a.length,14);assert.equal(a[1].as,0);assert.equal(a[1].date,'2026-12-20T14:15:00.000Z')});
 test('Felaktig HTML får inte bli statistik',()=>{assert.throws(()=>readStanding('<html>'));assert.throws(()=>readSchedule('<html>'))});
-test('Startsidans JS och API utan oddsnyckel',async()=>{let r=await worker.fetch(req('/'));assert.equal(r.status,200);let h=await r.text();new Script(h.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(h.includes("Version 7.17"));assert.equal((await (await worker.fetch(req('/api/odds'))).json()).configured,false)});
+test('Startsidans JS och API utan oddsnyckel',async()=>{let r=await worker.fetch(req('/'));assert.equal(r.status,200);let h=await r.text();new Script(h.match(/<script>([\s\S]*?)<\/script>/)[1]);assert.ok(h.includes("Version 7.18"));assert.equal((await (await worker.fetch(req('/api/odds'))).json()).configured,false)});
 test('Serverns routes med kontrollerade svar',async()=>{let old=globalThis.fetch;globalThis.fetch=async u=>{let s=String(u);if(s.includes('/Standings/'))return new Response(standing);if(s.includes('/Schedule/'))return new Response(schedule);if(s.includes('/api/articles/rss'))return new Response('<rss><channel><item><title>Test</title></item></channel></rss>');return new Response('Blocked',{status:403})};try{let t=await worker.fetch(req('/api/table?season=2027'));assert.equal(t.status,200);assert.equal((await t.json()).rows.length,14);let g=await worker.fetch(req('/api/games?season=2027'));assert.equal((await g.json()).games.length,14);let n=await worker.fetch(req('/api/news?q=Test'));assert.match(await n.text(),/<title>Test<\/title>/)}finally{globalThis.fetch=old}});
 test('Oddsnyckel avvisad och lyckad anslutning utan läckage',async()=>{let old=globalThis.fetch;try{globalThis.fetch=async()=>new Response('private-secret',{status:401});let d=await (await worker.fetch(req('/api/odds'),{ODDS_API_KEY:'private-secret'})).json();assert.equal(d.configured,true);assert.match(d.error,/avvisade/);assert.doesNotMatch(JSON.stringify(d),/private-secret/);globalThis.fetch=async()=>Response.json([]);d=await (await worker.fetch(req('/api/odds'),{ODDS_API_KEY:'private-secret'})).json();assert.equal(d.configured,true);assert.deepEqual(d.games,[])}finally{globalThis.fetch=old}});
-test('Välkomstbild och version',async()=>{let r=await worker.fetch(req('/hero.webp'));assert.equal(r.headers.get('content-type'),'image/webp');let v=Buffer.from(await r.arrayBuffer());assert.equal(v.subarray(8,12).toString(),'WEBP');let h=await (await worker.fetch(req('/api/health'))).json();assert.equal(h.version,'7.17');assert.equal(h.oddsConfigured,false)});
+test('Välkomstbild och version',async()=>{let r=await worker.fetch(req('/hero.webp'));assert.equal(r.headers.get('content-type'),'image/webp');let v=Buffer.from(await r.arrayBuffer());assert.equal(v.subarray(8,12).toString(),'WEBP');let h=await (await worker.fetch(req('/api/health'))).json();assert.equal(h.version,'7.18');assert.equal(h.oddsConfigured,false)});
 test('Tillåtna klubbflöden, sociala flöden och felaktigt flöde',async()=>{let old=globalThis.fetch,urls=[];globalThis.fetch=async (u,o)=>{urls.push([String(u),o.cf.cacheTtl]);return new Response(String(u).includes('youtube')?'<feed><entry><title>Klipp</title></entry></feed>':'<rss version="2.0"><channel><item><title>Nyhet</title></item></channel></rss>')};try{let c=await worker.fetch(req('/api/news?feed=club&team='+encodeURIComponent('Färjestad BK')+'&fresh=1'));assert.equal(c.status,200);assert.deepEqual(urls[0],['https://www.farjestadbk.se/api/articles/rss',0]);assert.equal((await worker.fetch(req('/api/news?feed=club&team=bad'))).status,400);assert.equal((await worker.fetch(req('/api/social?feed=shl'))).status,200);globalThis.fetch=async()=>new Response('<html>error</html>');assert.equal((await worker.fetch(req('/api/news?feed=shl'))).status,502)}finally{globalThis.fetch=old}});
 test('Oddsnyckel läses även från tidigare vanliga variabelnamn',async()=>{let r=await worker.fetch(req('/api/health'),{THE_ODDS_API_KEY:'secret'});let d=await r.json();assert.equal(d.oddsConfigured,true);assert.equal(d.oddsBinding,'THE_ODDS_API_KEY');assert.doesNotMatch(JSON.stringify(d),/secret/)});
 test('Sökning och bevakning matchar text och lag, inte irrelevanta nyheter',async()=>{let h=await (await worker.fetch(req('/'))).text();let js=h.match(/<script>([\s\S]*?)<\/script>/)[1];let code=js.slice(js.indexOf('const CLUBS='),js.indexOf(';const defaultTeams='))+';'+js.slice(js.indexOf('function words('),js.indexOf('async function collectNews('));let f=new Script(code+';({matchesQuery,matchesTeam,selectNews})').runInNewContext();let date=new Date().toISOString(),a={title:'Färjestad värvar en ny forward',description:'Spelaren ansluter',date,url:'https://a.test'},b={title:'Malmö förlorade matchen',description:'',date,url:'https://b.test'},c={title:'Tränarna om lördagen',description:'',club:'Färjestad BK',date,url:'https://c.test'};assert.equal(f.matchesQuery(a,'nya spelare'),true);assert.equal(f.matchesQuery(b,'nya spelare'),false);assert.equal(f.matchesQuery(a,'Linus Johansson'),false);assert.equal(f.matchesTeam(c,'Färjestad BK'),true);assert.equal(f.selectNews([a,b,c],'Färjestad BK','nya spelare',7).length,1);assert.equal(f.selectNews([a,b,c],'Färjestad BK','Linus Johansson',7).length,0)});
@@ -480,7 +480,7 @@ test('7.9: tema, genvägar, nya flikar och matchinfo bevarar de ursprungliga fun
  const h=await (await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
  new Script(js);
  for(const key of ['theme79','homeShortcuts79','tickets79','brak79','outsider79','matchExtra79','shoot21','forum9','searchHome','wire21'])assert.ok(js.includes(key),key);
- assert.match(h,/data-theme79=dark/);assert.match(h,/Version 7\.17/);assert.match(js,/my\.tickster\.com\/sv\/account\/login/);
+ assert.match(h,/data-theme79=dark/);assert.match(h,/Version 7\.18/);assert.match(js,/my\.tickster\.com\/sv\/account\/login/);
  const route=js.slice(js.indexOf('function route22()'),js.indexOf('function nav22('));
  for(const name of ['Biljetter','Skitbraket','Outsider']){
  const loc={hash:'#'+name.toLowerCase(),search:''};assert.equal(Function('location','groupRoute22',route+';return route22()')(loc,()=>''),name);
@@ -776,4 +776,68 @@ test('7.17 biljettrevision: privat vidareförsäljning är tillåten i regler, b
  assert.match(terms,/Privatpersoner får köpa och sälja sina egna oanvända matchbiljetter/);
  assert.match(terms,/SHL Insider hanterar inga betalningar och verifierar inte biljetter/);
  assert.doesNotMatch(terms,/Använd endast klubbens/);
+});
+
+import {BUDGET_ROOM718,budgetLedger718,budgetPolicy718,reserve718} from './safety718.js';
+
+test('7.18: global durable daily, minute, monthly and per-client budget; denied calls not counted',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec('CREATE TABLE apiBudget718(bucket TEXT PRIMARY KEY,expires INTEGER,n INTEGER)');
+ const run=(q,...args)=>db.prepare(q).all(...args);
+ const now=Date.UTC(2026,11,22,12,0,1),client='a'.repeat(64),other='b'.repeat(64);
+ const check=(kind,at=now,options={})=>budgetLedger718(run,{kind,client,...options},at).status;
+ assert.equal(budgetPolicy718('odds',now,'')[0].limit,500);
+ assert.equal(check('odds',now,{daily:2}),200);
+ assert.equal(check('odds',now,{daily:2}),200);
+ assert.equal(check('odds',now,{daily:2}),429);
+ assert.equal(db.prepare("SELECT n FROM apiBudget718 WHERE bucket LIKE 'odds:day:%'").get().n,2);
+ assert.equal(check('odds',now+86400000,{daily:2}),200);
+ assert.equal(check('odds',now+86400000,{daily:20,monthly:1}),200);
+ assert.equal(check('odds',now+2*86400000,{daily:20,monthly:1}),429);
+ assert.equal(check('odds',Date.UTC(2027,0,1),{daily:20,monthly:1}),200);
+ const later=Date.UTC(2027,0,2,12);
+ for(let i=0;i<12;i++) assert.equal(check('cloudAI',later),200);
+ assert.equal(check('cloudAI',later),429);
+ assert.equal(check('cloudAI',later,{client:other}),200);
+ assert.equal(check('cloudAI',later+600000),200);
+ db.close();
+});
+
+test('7.18: odds cache hits do not reserve budget or fetch provider; unavailable guard fails closed',async()=>{
+ const fetchOld=globalThis.fetch,cacheOld=globalThis.caches;
+ const cache=new Map();let calls=0,reservations=0,broken=false;
+ globalThis.caches={default:{match:async r=>cache.get(r.url)?.clone(),put:async(r,v)=>{cache.set(r.url,v.clone())}}};
+ globalThis.fetch=async u=>{assert.match(String(u),/api\.the-odds-api\.com/);calls++;return Response.json([{home_team:'Färjestad BK',away_team:'Brynäs IF',commence_time:'2030-01-01T00:00:00Z',bookmakers:[{markets:[{key:'h2h',outcomes:[{name:'Färjestad BK',price:2.1}]}]}]}])};
+ const env={ODDS_API_KEY:'fake-for-test-only',INSIDER_ODDS_DAILY:'500',FORUM:{idFromName(t){assert.equal(t,BUDGET_ROOM718);return t},get(){return{fetch:async(u,o)=>{const p=JSON.parse(o.body);assert.equal(p.team,BUDGET_ROOM718);assert.equal(p.payload.kind,'odds');assert.equal(p.payload.daily,500);reservations++;if(broken)throw Error('down');return Response.json({ok:true})}}}}};
+ try{
+  const path='https://cache-test718.test/api/odds?region=se';
+  const a=await(await worker.fetch(new Request(path),env)).json();assert.equal(a.games.length,1);
+  const b=await(await worker.fetch(new Request(path),env)).json();assert.equal(b.games.length,1);assert.equal(calls,1);assert.equal(reservations,1);
+  const denied=await worker.fetch(new Request(path,{headers:{origin:'https://external.test'}}),env);assert.equal(denied.status,403);assert.equal(calls,1);
+  broken=true;
+  const c=await(await worker.fetch(new Request('https://guard-test718.test/api/odds?region=se'),env)).json();assert.match(c.error,/API-skyddet/);assert.equal(calls,1);assert.equal(reservations,2);
+ }finally{globalThis.fetch=fetchOld;if(cacheOld===undefined)delete globalThis.caches;else globalThis.caches=cacheOld}
+});
+
+test('7.18: persistent budget goes through the internal object, external callers cannot invoke it',async()=>{
+ const db=new DatabaseSync(':memory:'),room=new HockeyForum({storage:{sql:{exec(q,...args){if(q.startsWith('CREATE'))return db.exec(q);return {toArray:()=>db.prepare(q).all(...args)}}}}});
+ const env={INSIDER_WORKERS_AI_DAILY:'1',FORUM:{idFromName:t=>t,get:t=>({fetch:(u,o)=>room.fetch(new Request(u,o))})}};
+ const request=new Request('https://example.test/api/ask',{headers:{'CF-Connecting-IP':'192.0.2.1'}});
+ assert.equal(await reserve718(request,env,'cloudAI'),null);
+ const block=await reserve718(request,env,'cloudAI');assert.equal(block.status,429);assert.match((await block.json()).error,/AI-anropsgräns/);
+ const publicRequest=new Request('https://example.test/api/forum?team=Grupper',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json'},body:JSON.stringify({action:'budget718',kind:'cloudAI',daily:99999})});
+ assert.equal((await worker.fetch(publicRequest,env)).status,403);
+ const guestRequest=new Request('https://example.test/api/forum?team=Grupper',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json',cookie:'__Host-fan='+crypto.randomUUID()},body:JSON.stringify({action:'budget718',kind:'cloudAI',daily:99999})});
+ assert.equal((await worker.fetch(guestRequest,env)).status,400);
+ db.close();
+});
+
+test('7.18: moderator queue includes all clubs, filters, correct team for actions and no stored credentials',async()=>{
+ const r=await worker.fetch(req('/moderator'),{MODERATOR_SECRET:'secret-never-in-html'});
+ const h=await r.text();new Script(h.match(/<script>([\s\S]*?)<\/script>/)[1]);
+ assert.equal(r.headers.get('cache-control'),'no-store');
+ assert.doesNotMatch(h,/secret-never-in-html|localStorage|sessionStorage/);
+ assert.match(h,/Alla lag och grupper/);assert.match(h,/Öppna ärenden/);assert.match(h,/Häv avstängning/);
+ assert.match(h,/request718\(item.club,item.ticket,decision,credential\)/);
+ for(const team of [...teams,'Grupper'])assert.ok(h.includes(team),team);
 });

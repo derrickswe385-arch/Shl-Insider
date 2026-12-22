@@ -1,5 +1,12 @@
-# SHL Insider 7.17 · GitHub
+# SHL Insider 7.18 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
+
+## Nytt i 7.18
+- /moderator visar öppna ärenden från alla klubbar och grupper eller ett valt lag, med sökning och statusfilter. Beslut skickas till rätt klubb. Redaktionens Hockeytelegram finns kvar (välj klubb först). Moderatornyckeln förvaras fortsatt endast i sidans fält medan man använder den. Aktiv tillsyn behöver bemannas och MODERATOR_SECRET konfigureras av ägaren.
+- API-skydd: faktiska leverantörsanrop reserverar anropsbudget i ett separat, befintligt Durable Object (via FORUM-bindningen). Konton, nyheter, poddar och matchdata är oförändrade. Webbläsaranrop från främmande ursprung avvisas för AI- och odds-API:er. Vid fel på det gemensamma skyddet stoppas betalande leverantörsanrop. Utan bindningen (lokal utveckling) används enbart ett begränsat minnesskydd.
+- Standardgränser i UTC: Workers AI 300 modellförsök/dygn och 12 per klient/10 min; OpenAI 30/dygn och 4 per klient/10 min; The Odds API 500 HTTP-anrop/dygn och 20/min; OddsPapi 8/dygn. Detta är inte ett tak i kronor eller leverantörskrediter. Finjustera via Worker Variables INSIDER_WORKERS_AI_DAILY, INSIDER_OPENAI_DAILY, INSIDER_ODDS_DAILY, INSIDER_PAPI_DAILY; valfritt INSIDER_ODDS_MONTHLY för månadstak i anrop (UTC-kalendermånad). Värden måste vara positiva heltal. Begränsningsdata är kortlivade pseudonyma hashade klientidentifierare, inte sparade IP-adresser. Utgångna rader rensas vid nästa reservation.
+- Primär odds-cache delas av Worker-instanser inom respektive Cloudflare-datacenter: 5 min normalt, 1 min nära start som tidigare, 30 s vid fel. Cacheträffar förbrukar ingen leverantörsbudget. Det globala skyddet begränsar försök även mellan datacenter. Om gränsen nås kan odds/AI visa tillfälligt fel tills gränsen återställs. Kontrollera faktisk plan och leverantörens debitering innan kommersiell drift.
+- Utvecklingsunderlag: se RATTIGHETER_718.md för inventering, kontakter och oskickade mejlutkast. Inga rättigheter har beviljats av detta arbete.
 
 ## Nytt i 7.17 – Förberedelse inför butikslansering
 - Förtydligade biljettregler (revision b): privatpersoner får annonsera, köpa och sälja egna matchbiljetter via forumet. Använd säker överlåtelse enligt biljettutgivarens villkor; appen hanterar inte betalningar. Nytt godkännande av forumreglerna krävs.
@@ -59,7 +66,7 @@ Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in projektfilerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.17 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.18 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
 
 ## Nytt i 6.7
