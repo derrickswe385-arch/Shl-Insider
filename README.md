@@ -1,4 +1,4 @@
-# SHL Insider 7.2 · GitHub
+# SHL Insider 7.3 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
 
 ## Uppdatera
@@ -92,3 +92,15 @@ Notisinställningar finns i inkorgen. Nya bevakningar öppnar sina träffar auto
 Läktaren visar inlägg och svar från alla lag i en gemensam lista, med 30 träffar åt gången. Välj en klubbtråd eller grupp i menyn. Grupper är offentliga. Medlemskap krävs för att skriva i gruppen och sparas per lag via samma webbläsarkaka som forumprofilen. Om gruppens skapare tar bort startinlägget tas hela gruppen med svar bort. Klubbtrådarna är permanenta.
 
 Senaste sorterar på tid. Mest relevanta väger samman valt favoritlag, medlemskap, röster, svar och ålder. Sorteringsmenyn ersätter den aktuella ordningen tills en flik väljs igen. Det tidigare taket på 50 trådar och 50 svar tas bort för framtida inlägg. Redan raderad historik kan inte återställas.
+
+## 7.3 · Läktaren och Matchcenter
+
+Klubbar öppnar alla klubbtrådar med valt lag först. Matchcenter kan visa senast sparade spelschema för samma säsong i upp till ett dygn vid avbrott. Tidpunkten visas i appen.
+
+### Matchbilder bakom AI-sökningen
+
+Fotografens namn under varje bild länkar till originalet. Bilderna har skalats till WebP, beskärs efter skärmstorlek och visas med toning. Bearbetade CC BY-SA-bilder delas under samma [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+* Rolandhino1, Djurgården–Färjestad 2019, CC BY-SA 4.0. [01](https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_01.jpg), [24](https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_24.jpg), [30](https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_30.jpg).
+* Mats_faldt, [Craig Schira and Sebastian Stålberg](https://commons.wikimedia.org/wiki/File:Craig_Schira_and_Sebastian_St%C3%A5lberg.jpg), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+* Bene Riobó, [Färjestad–Brynäs](https://commons.wikimedia.org/wiki/File:F%C3%A4rjestad_BK_vs_Bryn%C3%A4s_IF.jpg), CC BY-SA 4.0.
