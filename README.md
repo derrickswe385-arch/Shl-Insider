@@ -1,5 +1,8 @@
-# SHL Insider 7.15 · GitHub
+# SHL Insider 7.16 · GitHub
 Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i Cloudflare Workers → Settings → Variables and Secrets som Secret för att använda odds. Det äldre namnet OODS_API_KEY fungerar också. ODDS_API_KEY prioriteras vid byte. Byt tidigare delade nycklar.
+
+## Nytt i 7.16
+- Mindre oddsbrickor i matchbanderollen, med fortsatt separata 1/X/2-markeringar och värden. Matchkortens bredd är oförändrad; klubbmärken, tid och lagmöte framhävs. Oförändrad oddsdata och funktionalitet.
 
 ## Nytt i 7.15
 - Några pixlar extra luft mellan matchbanderollen, AI-sökningen och snabbvalen. Bildkorten ligger något glesare i rutnätet.
@@ -49,7 +52,7 @@ Denna kopia har inga inbyggda nycklar. Lägg ODDS_API_KEY och ODDSPAPI_API_KEY i
 ## Uppdatera
 1. Extrahera paketet på datorn.
 2. Välj Add file → Upload files och dra in projektfilerna direkt i projektets rot på main. Välj Commit changes.
-3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.15 och workersAI på /api/health.
+3. I Cloudflare Workers & Pages → shl-insider → Deployments väntar du på Ready. Öppna Visit och tryck Ctrl+F5. Kontrollera version 7.16 och workersAI på /api/health.
 4. Om Cloudflare inte ger ditt byggkonto rättighet till Workers AI, kontrollera byggloggen och behörigheterna. För att köra utan AI kan du ta bort hela ai-egenskapen ur wrangler.jsonc och föregående kommatecken.
 
 ## Nytt i 6.7
