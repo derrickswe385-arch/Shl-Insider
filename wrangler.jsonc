@@ -1,12 +1,9 @@
 {
-  "name": "shl-insider",
-  "main": "stability724.js",
+  "name": "hockey-insider-play",
+  "main": "play725.js",
   "compatibility_date": "2026-12-20",
   "workers_dev": true,
   "keep_vars": true,
-  "ai": {
-    "binding": "AI"
-  },
   "durable_objects": {
     "bindings": [
       {
@@ -22,5 +19,9 @@
         "HockeyForum"
       ]
     }
-  ]
+  ],
+  "vars": {
+    "PLAY_LINK_SOURCES": "",
+    "PLAY_SPORT_DATA_APPROVED": "false"
+  }
 }
