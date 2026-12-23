@@ -76,11 +76,14 @@ jobs:
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
           image="system-images;android-35;google_apis;x86_64"
-          "$sdk/cmdline-tools/latest/bin/sdkmanager" "$image"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "$image"
+          export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
+          test -x "$sdk/platform-tools/adb"
+          adb version
           echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force -n hockeysmoke -k "$image"
           "$sdk/emulator/emulator" -avd hockeysmoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > /tmp/hockey-emulator.log 2>&1 &
           emulator_pid=$!
-          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          trap 'status=$?; if [ "$status" -ne 0 ]; then tail -80 /tmp/hockey-emulator.log || true; adb devices || true; fi; kill "$emulator_pid" 2>/dev/null || true' EXIT
           timeout 160 adb wait-for-device
           for i in $(seq 1 90); do
             if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
