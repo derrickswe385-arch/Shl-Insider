@@ -9,6 +9,10 @@
       {
         "name": "FORUM",
         "class_name": "HockeyForum"
+      },
+      {
+        "name": "PLAY_NEWS",
+        "class_name": "PlayNewsDigest"
       }
     ]
   },
@@ -18,10 +22,24 @@
       "new_sqlite_classes": [
         "HockeyForum"
       ]
+    },
+    {
+      "tag": "play-news-v2",
+      "new_sqlite_classes": [
+        "PlayNewsDigest"
+      ]
     }
   ],
   "vars": {
     "PLAY_LINK_SOURCES": "",
     "PLAY_SPORT_DATA_APPROVED": "false"
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "triggers": {
+    "crons": [
+      "5 * * * *"
+    ]
   }
 }
