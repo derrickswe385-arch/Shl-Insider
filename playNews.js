@@ -17,7 +17,7 @@ export function normalizeMetadata(a,now=Date.now()){
  if(!loc||headline.length<10||!Number.isFinite(ms)||ms>now+3600000||ms<now-90*day)return null;
  if(a.language&&String(a.language).toLowerCase()!=='swedish')return null;
  const matches=teams.filter(([name,re])=>re.test(headline)||name===loc.source).map(([name])=>name);
- if(!matches.length&&!/\bshl\b|ishockey|hockey/i.test(headline))return null;
+ if(!matches.length&&loc.source!=='SHL'&&!/\bshl\b|ishockey|hockey/i.test(headline))return null;
  const kind=categories.find(([,re])=>re.test(headline))?.[0]||'Hockeynytt';
  return {...loc,headline,date:new Date(ms).toISOString(),teams:matches,kind}
 }
@@ -37,16 +37,26 @@ export async function makeDigest(m,ai){
  const v=typeof res?.response==='string'?JSON.parse(res.response):res?.response;
  if(goodOutput(v,m.headline))result={title:plain(v.title),summary:plain(v.summary),mode:'ai-metadata'};
  }catch{/* never expose model errors or source title */}}
- return {...result,source:m.source,url:m.url,date:m.date,kind:m.kind,teams:m.teams,discovery:'GDELT',dateType:'indexed'}
+ return {...result,source:m.source,url:m.url,date:m.date,kind:m.kind,teams:m.teams,discovery:m.discovery||'GDELT',dateType:m.dateType||'indexed'}
+}
+// The league explicitly publishes this RSS URL for sharing/distribution. Only link, date and
+// headline-derived original notification are retained; no descriptions, images or article pages.
+export function shlRssMetadata(xml,now=Date.now()){
+ const clean=x=>String(x||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');let out=[];
+ for(const m of String(xml).matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)){let field=k=>clean(m[1].match(new RegExp('<'+k+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]),date=Date.parse(field('pubDate')),url=safeArticle(field('link')),title=plain(field('title'));if(!url||url.source!=='SHL'||!Number.isFinite(date)||date>now+day||date<now-90*day||!title)continue;
+ const seendate=new Date(date).toISOString().replace(/[-:]|\.\d{3}/g,'');const n=normalizeMetadata({url:url.url,title,seendate,language:'Swedish'},now);if(n)out.push({...n,discovery:'SHL RSS',dateType:'published'})
+ }return out;
 }
 export async function collectDigest(previous,env={},fetcher=fetch,now=Date.now()){
  const u=new URL(index);u.searchParams.set('query','(hockey OR "SHL" OR "Swedish Hockey League") sourcelang:swedish sourcecountry:sweden');u.searchParams.set('mode','artlist');u.searchParams.set('format','json');u.searchParams.set('maxrecords','100');u.searchParams.set('sort','datedesc');u.searchParams.set('timespan','3d');
- const response=await fetcher(u.href,{headers:{Accept:'application/json'},redirect:'error'});if(!response.ok)throw Error('Nyhetsindex ej tillgängligt');
- const data=await response.json();if(!Array.isArray(data.articles))throw Error('Ogiltigt nyhetsindex');
+ const gdelt=async()=>{const r=await fetcher(u.href,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('Nyhetsindex ej tillgängligt');const d=await r.json();if(!Array.isArray(d.articles))throw Error('Ogiltigt nyhetsindex');return d.articles.slice(0,100).map(a=>normalizeMetadata(a,now)).filter(Boolean)};
+ const tasks=[gdelt()];if(env.PLAY_SHL_RSS==='true')tasks.push((async()=>{let r=await fetcher('https://www.shl.se/api/articles/rss',{headers:{Accept:'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('SHL RSS otillgängligt');let raw=await r.text();if(!/<rss[\s>]/i.test(raw))throw Error('Ogiltigt RSS-flöde');return shlRssMetadata(raw,now)})());
+ const settled=await Promise.allSettled(tasks);if(settled.every(x=>x.status==='rejected'))throw Error('Nyhetskällorna svarar inte');
  const old=(Array.isArray(previous)?previous:[]).filter(x=>Date.parse(x.date)>=now-90*day),known=new Set(old.map(a=>a.url)),fresh=[];
- for(const a of data.articles.slice(0,100)){let m=normalizeMetadata(a,now);if(m&&!known.has(m.url)){known.add(m.url);fresh.push(m)}}
- // One scheduled update per hour globally; at most 12 AI requests (not per visitor).
- const newItems=[];for(const m of fresh.slice(0,12))newItems.push(await makeDigest(m,env.AI));
+ for(const m of settled.flatMap(x=>x.value||[]).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))){if(!known.has(m.url)){known.add(m.url);fresh.push(m)}}
+ // One global update per hour. Build factual link cards even when AI quota or model is unavailable;
+ // only the first 12 get an automatic AI rewrite. Never retain the originals.
+ const newItems=[];for(let i=0;i<Math.min(12,fresh.length);i+=4)newItems.push(...await Promise.all(fresh.slice(i,Math.min(i+4,12)).map(m=>makeDigest(m,env.AI))));for(const m of fresh.slice(12,60))newItems.push(await makeDigest(m,null));
  return [...newItems,...old].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,500)
 }
 export class PlayNewsDigest{
@@ -55,14 +65,14 @@ export class PlayNewsDigest{
  const path=new URL(req.url).pathname;
  if(path==='/sport/refresh'&&req.method==='POST'){if(!this.sportPending)this.sportPending=refreshSportSnapshot(this.storage,this.env).finally(()=>{this.sportPending=null});await this.sportPending;return Response.json({ok:true})}
  if(/^\/sport\/(games|table)$/.test(path)&&req.method==='GET'){let d=await readSportSnapshot(this.storage,path.split('/').pop());return Response.json(d||{error:'Matchdata väntar på anslutning.'},{status:d?200:503})}
- if(path==='/read'&&req.method==='GET')return Response.json(await this.storage.get('digest')||{items:[],updatedAt:null});
+ if(path==='/read'&&req.method==='GET'){let d=await this.storage.get('digest');if(!d&&this.env.PLAY_SHL_RSS==='true'){if(!this.pending)this.pending=this.refresh().finally(()=>{this.pending=null});try{await this.pending}catch{}d=await this.storage.get('digest')}return Response.json(d||{items:[],updatedAt:null})}
  if(path!=='/refresh'||req.method!=='POST')return new Response('Not found',{status:404});
  if(!this.pending){this.pending=this.refresh().finally(()=>{this.pending=null})}
  try{await this.pending;return Response.json({ok:true})}catch{return Response.json({ok:false},{status:503})}
  }
- async refresh(){const old=await this.storage.get('digest')||{items:[],updatedAt:null};if(Date.now()-Date.parse(old.updatedAt)<45*60000&&old.updatedAt)return;const items=await collectDigest(old.items,this.env);await this.storage.put('digest',{items,updatedAt:new Date().toISOString()})}
+ async refresh(){const old=await this.storage.get('digest')||{items:[],updatedAt:null};const attempt=await this.storage.get('newsAttempt');if(Date.now()-Number(attempt||0)<60*60000)return;await this.storage.put('newsAttempt',Date.now());const items=await collectDigest(old.items,this.env);await this.storage.put('digest',{items,updatedAt:new Date().toISOString()})}
 }
 function stub(env){return env.PLAY_NEWS?.get(env.PLAY_NEWS.idFromName('global-news'))}
 export async function latestDigest(env){try{let s=stub(env);if(s){const r=await s.fetch('https://news.internal/read');if(r.ok)return await r.json()}}catch{}return {items:[],updatedAt:null}}
 export async function refreshDigest(env){const s=stub(env);if(!s)return;const r=await s.fetch('https://news.internal/refresh',{method:'POST'});if(!r.ok)throw Error('Nyhetsindex kunde inte uppdateras')}
-export function filterDigest(items,{team='',days=7,query='',now=Date.now()}={}){let q=query.toLocaleLowerCase('sv-SE');return (items||[]).filter(a=>Date.parse(a.date)>=now-days*day&&(!team||a.teams?.includes(team))&&(!q||[a.title,a.summary,a.kind,a.source,...(a.teams||[])].join(' ').toLocaleLowerCase('sv-SE').includes(q))).map(({teams,...a})=>a)}
+export function filterDigest(items,{team='',days=7,query='',now=Date.now()}={}){let q=query.toLocaleLowerCase('sv-SE'),alias={'skador':'skadeläge','silly season':'värvningar','kontrakt':'kontraktsbesked','matcher':'matchnytt','intervjuer':'intervju'};q=alias[q]||q;return (items||[]).filter(a=>Date.parse(a.date)>=now-days*day&&(!team||a.teams?.includes(team))&&(!q||[a.title,a.summary,a.kind,a.source,...(a.teams||[])].join(' ').toLocaleLowerCase('sv-SE').includes(q))).map(({teams,...a})=>a)}

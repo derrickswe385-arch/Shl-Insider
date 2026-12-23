@@ -20,3 +20,6 @@ Den separata Play-grenen utgår från original 7.24. Main och arkivgrenen ändra
 ## Fortsatt Google Play-kontroll
 
 Behåll samma separata kandidatdomän, paket-ID `se.hockeyinsider.app` och testpaket `.dev`; versionCode 6 / versionName 7.26.0. Androidbygget är osignerat tills ägaren ordnar upload key/Play App Signing. Bekräfta rättigheter, integritet och dataskydd, rätt till användning av Podspace/övriga flöden, forum- och modereringsfunktioner, registrering, ev. relevant data safety och skärmdumpar med verklig telefon före distribution. Denna version är inte verifierad eller godkänd av Google Play.
+
+### Nyhetsfallback
+SHL:s officiella RSS-URL är uttryckligen publicerad för distribution: https://www.shl.se/RSS-och-distribution . När GDELT är otillgängligt hämtas endast källrubrik, länk, publiceringsdatum ur detta syndikerade flöde, omformuleras till originalnotiser (högst 12 AI-anrop per uppdatering) och krediteras; originalrubrik, artikelutdrag och heltext exponeras inte. Första läsningen kan initiera en gemensam uppdatering om indexet saknas; global spärr en gång per timme även efter fel. Ingen rättighet till annan återpublicering eller generell databaslicens antas.
