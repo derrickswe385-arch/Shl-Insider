@@ -43,7 +43,7 @@
     "PLAY_CLUB_RSS": "true",
     "BETA_ODDS_DISPLAY": "true",
     "PLAY_TELEGRAM_ENABLED": "true",
-    "PLAY_TELEGRAM_VIDEOS": "true"
+    "PLAY_TELEGRAM_VIDEOS": "false"
   },
   "ai": {
     "binding": "AI"

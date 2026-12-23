@@ -59,3 +59,32 @@ export function videoTelegram(xml,team,now=Date.now()){
  }
  return result.slice(0,5);
 }
+
+// Short independent descriptions; never reproduce the source caption or infer unreported claims.
+export function describeSocialPost(caption,team){
+ const t=clean(caption,240).toLocaleLowerCase('sv-SE');
+ if(/cam abbott/.test(t)&&/förläng/.test(t))return team+' meddelar att huvudtränaren Cam Abbott fått ett längre avtal.';
+ if(/cam abbott/.test(t)&&/fortsätter|kontrakt/.test(t))return team+' meddelar nytt om huvudtränaren Cam Abbotts avtal.';
+ if(/löfbergs/.test(t)&&/förläng|samarbete|partner/.test(t))return team+' berättar om fortsatt samarbete med Löfbergs.';
+ if(/på plats.*tierp/.test(t))return 'Laget delar en uppdatering från Tierp.';
+ if(/gammaldags|retro/.test(t)&&/fot|kamera|bild/.test(t))return 'Klubben delar hockeybilder med retrokänsla.';
+ if(/match igen|matchdag|matchdags|match i dag|match idag/.test(t))return 'Klubben uppmärksammar matchdagen.';
+ if(/förläng|nytt avtal|kontrakt/.test(t))return 'Klubben informerar om ett avtals- eller kontraktsbesked.';
+ if(/värvning|nyförvärv|ny spelare|välkommen/.test(t))return 'Klubben delar en uppdatering som kan handla om laget eller ett nyförvärv.';
+ if(/biljett|slutsålt|publik/.test(t))return 'Klubben informerar om publik eller biljetter.';
+ if(/presskonferens|intervju/.test(t))return 'Klubben delar en intervju eller pressuppdatering.';
+ if(/träning|träningspass/.test(t))return 'Klubben uppdaterar om träningen.';
+ if(/god jul|julhälsning|gott nytt/.test(t))return 'Klubben skickar en jul- eller helghälsning.';
+ if(/mål|seger|vinst|vann|förlust|resultat/.test(t))return 'Klubben uppmärksammar matchhändelser eller resultat.';
+ return 'Klubben har publicerat ett inlägg. Öppna originalet för att läsa vad som skrivits.';
+}
+export function normalizeSocialPosts(posts,source,team,now=Date.now()){
+ const domain=source==='Instagram'?'instagram.com':'facebook.com',seen=new Set(),out=[];
+ for(const a of Array.isArray(posts)?posts:[]){
+  const url=socialPermalink(a.url,domain),date=when(a.date),likes=Number(a.likes);
+  if(!url||!date||Date.parse(date)>now+60000||Date.parse(date)<now-30*day||seen.has(url))continue;
+  if(source==='Instagram'&&Number.isFinite(likes)&&likes<101)continue;
+  seen.add(url);out.push({url,source,text:describeSocialPost(a.title,team),date,kind:'social',...(Number.isFinite(likes)&&likes>=0?{likes}:{}),by:team});
+ }
+ return out.slice(0,8);
+}

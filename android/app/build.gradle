@@ -10,8 +10,8 @@ android {
         applicationId 'se.hockeyinsider.app'
         minSdk 24
         targetSdk 36
-        versionCode 8
-        versionName '7.28.0'
+        versionCode 9
+        versionName '7.29.0'
     }
 
     buildTypes {

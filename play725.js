@@ -1,7 +1,7 @@
 // Independent Play candidate. Read-only shared odds snapshot uses the original provider account; original UI remains unchanged.
 import original,{HockeyForum} from './stability724.js';
 import {PlayNewsDigest,latestDigest,refreshDigest,filterDigest,attribution,rssSources,articleDomains} from './playNews.js';
-import {socialPermalink,videoTelegram,sharedOddsSnapshot,originalOddsFetcher} from './playExtras.js';
+import {normalizeSocialPosts,sharedOddsSnapshot,originalOddsFetcher} from './playExtras.js';
 import {sportResponse,refreshSport} from './playSport.js';
 import {editorialGames,editorialPlayers,editorialArticles} from './playEditorial.js';
 import {players,answerText} from './worker.js';
@@ -11,7 +11,7 @@ import {shortcutCard713} from './shortcutCards713.js';
 export {HockeyForum,PlayNewsDigest};
 const shortcutPhotoKeys=new Set(['hockey','news','shirt','stats','media','forum','bell','ticket','fire','globe','goal','outsider']);
 export const PACKAGE='se.hockeyinsider.app';
-export const VERSION='7.28';
+export const VERSION='7.29';
 const clubs={'Färjestad BK':['FBK','farjestadbk.se','fbk1_fbk'],'Brynäs IF':['BIF','brynas.se','bif1_bif'],'Frölunda HC':['FRÖ','frolundahockey.com','fhc1_fhc'],'Luleå HF':['LHF','luleahockey.se','lhf1_lhf'],'Skellefteå AIK':['SKE','skellefteaaik.se','saik1_saik'],'Rögle BK':['RBK','roglebk.se','rbk1_rbk'],'Växjö Lakers HC':['VÄX','vaxjolakers.se','vlh1_vlh'],'Örebro HK':['ÖHK','orebrohockey.se','ohk1_ohk'],'Timrå IK':['TIK','timraik.se','tik1_tik'],'IF Malmö Redhawks':['MIF','malmoredhawks.com','mif1_mif'],'Linköping HC':['LHC','lhc.eu','lhc1_lhc'],'HV 71':['HV71','hv71.se','hv711_hv71'],'Djurgårdens IF':['DIF','difhockey.se','dif1_dif'],'IF Björklöven':['IFB','bjorkloven.com','ifb1_ifb']};
 const sources={shl:['SHL','shl.se'],hockeynews:['HockeyNews','hockeynews.se'],hockeysverige:['Hockeysverige','hockeysverige.se'],bladet:['Hockeybladet','hockeybladet.nu'],resultat:['Hockeyresultat','hockeyresultat.se'],vf:['Värmlands Folkblad','vf.se'],nwt:['NWT','nwt.se'],svt:['SVT Sport','svt.se'],radio:['Sveriges Radio','sverigesradio.se'],sportbladet:['Sportbladet','aftonbladet.se']};
 const sweBeta=env=>env.BETA_SWEHOCKEY==='true'||env.PLAY_SPORT_DATA_APPROVED==='true';
@@ -78,21 +78,24 @@ async function magazine(req,env){
  return json({items,linksOnly,links:sourceList(team).map(([name,domain])=>({name,url:'https://'+domain+'/'})),updatedAt:digest.updatedAt,activeSources:[...new Set((digest.items||[]).map(a=>a.source))].sort(),rssSources:rssSources.filter(f=>env[f.enabled]==='true').map(({name,info})=>({name,info})),discovery:attribution,autoEnabled:!!env.PLAY_NEWS,approved:approved.size,failed:entries.filter(r=>r.status==='rejected').length,mode:'play'});
 }
 const readDomains=[...new Set([...articleDomains,...Object.values(sources).map(x=>x[1]),'matchkoll.com','ishockeytabellen.se','svenskpuck.se'])];
+const socialCache729=new Map(),socialPending729=new Map();
 async function telegramFeed(req,env){
- const team=new URL(req.url).searchParams.get('team');if(!Object.hasOwn(clubs,team))return json({error:'Okänt lag'},400);
- const d=await latestDigest(env),unique=new Map();for(const a of [...d.items,...(env.PLAY_EDITORIAL_SNAPSHOT==='true'?editorialArticles:[])]){let prev=unique.get(a.url);if(!prev||['editorial','ai-summary'].includes(a.mode))unique.set(a.url,a)}const news=filterDigest([...unique.values()],{team,days:10});
- const seen=new Set(),items=[];
- // Only authorized official Meta connections, never scrape feeds or republish captions.
- const id=clubs[team][0],social=[['instagram','Instagram','instagram.com',!!(env.IG_TOKEN&&env.IG_USER_ID)],['facebook','Facebook','facebook.com',!!(env.FB_TOKEN&&(env['FB_PAGE_'+id]||env['FB_PAGE_'+id.normalize('NFD').replace(/[\u0300-\u036f]/g,'')]))]];
- const results=await Promise.allSettled(social.filter(x=>x[3]).map(async ([path,label,domain])=>{
-  const r=await original.fetch(new Request(new URL('/api/'+path+'?club='+encodeURIComponent(id),req.url)),env);if(!r.ok)return [];
-  const v=await r.json();return (v.posts||[]).map(x=>({url:socialPermalink(x.url,domain),source:label,text:'Offentligt inlägg från '+team+'.',date:x.date,kind:'social'})).filter(x=>x.url&&Number.isFinite(Date.parse(x.date)));
- }));
- for(const a of results.flatMap(x=>x.status==='fulfilled'?x.value:[]))if(!seen.has(a.url)){seen.add(a.url);items.push(a)}
- if(env.PLAY_TELEGRAM_VIDEOS==='true'){try{let r=await original.fetch(new Request(new URL('/api/social?feed='+encodeURIComponent(id.toLowerCase()),req.url)),env);if(r.ok)for(const a of videoTelegram(await r.text(),team))if(!seen.has(a.url)){seen.add(a.url);items.push(a)}}catch{}}
-
- for(const a of news.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))){if(seen.has(a.url)||!readDomains.some(h=>safeURL(a.url,h)))continue;seen.add(a.url);items.push({url:a.url,source:a.source,text:a.mode==='link'?a.title:(a.title+' · '+a.summary).slice(0,420),date:a.date,kind:'news'})}
- return json({items:items.slice(0,24),socialConnected:items.some(a=>a.kind==='social'),team});
+ const team=new URL(req.url).searchParams.get('team');if(!Object.hasOwn(clubs,team))return json({error:'Okänt lag'},400);const id=clubs[team][0],stamp=Date.now();
+ let cached=socialCache729.get(id);if(cached&&stamp-cached.at<15*60000)return json(cached.data);
+ if(!socialPending729.has(id))socialPending729.set(id,(async()=>{
+  // The original Worker owns the official Instagram/Facebook tokens. Only two
+  // fixed read-only endpoints and the validated team id can be sent to it.
+  const key=new Request('https://hockey-insider-play.derrickswe385.workers.dev/_internal/cache/meta729/'+encodeURIComponent(id));
+  try{const hit=await caches.default.match(key);if(hit){const data=await hit.json();socialCache729.set(id,{at:stamp,data});return data}}catch{}
+  const read=async(path,label)=>{
+   const uri=new URL('/api/'+path,'https://shl-insider.derrickswe385.workers.dev');uri.searchParams.set('club',id);
+   let r;try{if(env.ORIGINAL_ODDS?.fetch)r=await env.ORIGINAL_ODDS.fetch(uri.href,{method:'GET',headers:{Accept:'application/json'}});else if((path==='instagram'&&env.IG_TOKEN&&env.IG_USER_ID)||(path==='facebook'&&env.FB_TOKEN))r=await original.fetch(new Request(uri),env);else return {label,configured:false,posts:[]};if(!r.ok)return {label,configured:null,posts:[]};const d=await r.json();return {label,configured:d.configured===true,posts:normalizeSocialPosts(d.posts,label,team)}}catch{return {label,configured:null,posts:[]}}
+  };
+  const feeds=await Promise.all([read('instagram','Instagram'),read('facebook','Facebook')]);const seen=new Set(),items=feeds.flatMap(x=>x.posts).filter(a=>!seen.has(a.url)&&seen.add(a.url));
+  const data={items,connected:feeds.some(x=>x.configured===true),socialConnected:feeds.some(x=>x.configured===true),sources:feeds.map(({label,configured,posts})=>({label,configured,count:posts.length})),team};
+  socialCache729.set(id,{at:stamp,data});try{await caches.default.put(key,new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json','Cache-Control':'public,max-age=900'}}))}catch{}return data
+ })().finally(()=>socialPending729.delete(id)));
+ return json(await socialPending729.get(id));
 }
 let oddsFallbackPending=null,oddsFallbackMemory=new Map();
 async function playOdds(env){
@@ -125,17 +128,33 @@ function read(a){reading=true;rev++;clear(main);window.scrollTo(0,0);btn(main,'�
  if(readableOriginal(a.url)){let origin=E('section','',c);origin.className='sourceReader';let toggle=btn(origin,'Visa originalet i appen',()=>{let existing=origin.querySelector('iframe');if(existing){existing.remove();toggle.textContent='Visa originalet i appen';return}let frame=E('iframe','',origin);frame.title='Originalartikel hos '+a.source;frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');frame.referrerPolicy='no-referrer';frame.src=a.url;toggle.textContent='Stäng originalet';frame.scrollIntoView({block:'start',behavior:'smooth'})});E('small','Visas oförändrat om utgivaren tillåter inbäddning. Betalväggar respekteras. Om sidan är tom, öppna hos källan.',origin)}
  link(c,'Öppna originalet hos '+a.source+' ↗',a.url).className='tag';for(const related of a.related||[])link(c,'Mer hos '+related.source+' ↗',related.url);if(a.discovery==='GDELT')link(c,'Nyhetsindex: GDELT Project','https://www.gdeltproject.org/');if(a.discovery==='SHL RSS')link(c,'SHL:s RSS-distribution','https://www.shl.se/RSS-och-distribution');if(a.discovery==='Sportbladet RSS')link(c,'Sportbladets RSS','https://www.aftonbladet.se/omaftonbladet/a/qny8vz/sa-latt-anvander-du-aftonbladets-rss');if(a.discovery==='HockeyNews RSS')link(c,'HockeyNews RSS','https://hockeynews.se/rss')}
 async function playerStats727(){
- const r=rev;btn(main,'← Startsidan',()=>nav22('Hem'));E('h2','Spelarstatistik',main);let p=card(main);text(p,'Hämtar spelarstatistik…');try{
- const d=await api('player-leaders');if(r!==rev)return;clear(p);E('small',d.source+' · '+date(d.updatedAt)+(d.stale?' · Sparad statistik':''),p);if(d.partial)text(p,'Kontrollerat urval – inte hela SHL:s poängliga.');link(p,'Källa och full statistik ↗',d.allStatsUrl);
+ const r=rev,host=E('section','',main);host.className='playerStats729';let top=row(host);top.className='playerTitle729';E('h2','Spelarstatistik',top);btn(top,'← Hem',()=>nav22('Hem'));const status=E('small','Hämtar spelarstatistik…',host);
+ try{const d=await api('player-leaders');if(r!==rev)return;
+ status.className='compactData729';status.textContent=(d.partial?'Urval · ':'')+'SHL · '+(d.season?d.season-1+'/'+String(d.season).slice(-2):'')+(d.stale?' · Sparad':'')+' · '+date(d.updatedAt);if(d.allStatsUrl)link(status,d.partial?'Full statistik ↗':'Swehockey ↗',d.allStatsUrl);
  const modes={skater:{points:'Poäng',goals:'Mål',assists:'Assist',ppg:'Poäng/match',gp:'Matcher',pm:'+/-',pim:'Utvisningsminuter',shots:'Skott',fo:'Tekningsprocent'},goalie:{sv:'Räddningsprocent',gaa:'Insläppta mål/match',so:'Nollor',wins:'Vinster',gp:'Matcher'}};
- let role='skater',metric='points',controls=row(p),a=btn(controls,'Utespelare',()=>switchRole('skater')),b=btn(controls,'Målvakter',()=>switchRole('goalie'));controls.className='tabs12';let compare=card(main),leaders=card(main);
- function switchRole(next){role=next;metric=role==='skater'?'points':'sv';a.classList.toggle('active',role==='skater');b.classList.toggle('active',role==='goalie');a.setAttribute('aria-pressed',String(role==='skater'));b.setAttribute('aria-pressed',String(role==='goalie'));draw()}
+ let role='skater',metric='points',view='rank',teamFilter='',chosen={skater:[],goalie:[]},limit=30;
+ let roles=E('div','',host);roles.className='statToggle729';let views=E('div','',host);views.className='statToggle729 statView729';
+ const U=btn(roles,'Utespelare',()=>switchRole('skater')),G=btn(roles,'Målvakter',()=>switchRole('goalie')),R=btn(views,'Topplista',()=>{view='rank';draw()}),C=btn(views,'Jämför spelare',()=>{view='compare';draw()});
+ let panel=card(host);panel.className+=' statPanel729';
  const display=(v,k)=>v==null?'–':Number(v).toLocaleString('sv-SE',{maximumFractionDigits:2})+(['sv','fo'].includes(k)?' %':'');
- function draw(){if(r!==rev)return;clear(compare);clear(leaders);let all=d.rows.filter(x=>x.role===role),fields=Object.entries(modes[role]).filter(([k])=>all.some(x=>x[k]!=null));if(!fields.length){text(compare,'Inga verifierade siffror i denna grupp.');return}
- if(!fields.some(([k])=>k===metric))metric=fields[0][0];let sorted=k=>all.filter(x=>x[k]!=null).sort((a,b)=>(k==='gaa'?a[k]-b[k]:b[k]-a[k])||a.name.localeCompare(b.name));let first=sorted(metric);E('h3','Jämför två spelare',compare);let sels=row(compare),left=E('select','',sels),right=E('select','',sels);left.ariaLabel='Spelare 1';right.ariaLabel='Spelare 2';for(let sel of [left,right]){sel.style.cssText='flex:1;min-width:0;max-width:100%';all.forEach((v,i)=>{E('option',v.name+' · '+v.id,sel).value=String(i)})}left.value=String(all.indexOf(first[0]));right.value=String(all.indexOf(first[1]||first[0]));let comp=E('div','',compare);function compareNow(){clear(comp);let x=all[Number(left.value)],y=all[Number(right.value)];if(!x||!y)return;let t=E('table','',comp);t.style.width='100%';let head=E('tr','',t);['Statistik',x.name,y.name].forEach(v=>E('th',v,head));for(let [k,label] of fields){let tr=E('tr','',t);E('td',label,tr);for(let z of [x,y]){let cell=E('td',display(z[k],k),tr);cell.style.textAlign='right';if(z[k]!=null&&x[k]!=null&&y[k]!=null&&x[k]!==y[k]&&(k==='gaa'?z[k]===Math.min(x[k],y[k]):z[k]===Math.max(x[k],y[k])))cell.style.fontWeight='bold'}}}left.onchange=right.onchange=compareNow;compareNow();
- E('h3',d.partial?'Topplista i urvalet':'Topplistor – SHL',leaders);let select=E('select','',leaders);select.ariaLabel='Sortera efter statistik';for(let [k,label] of fields)E('option',label,select).value=k;select.value=metric;let list=E('div','',leaders);function rank(){clear(list);metric=select.value;let sortedRows=sorted(metric);let limit=30;function paint(){clear(list);sortedRows.slice(0,limit).forEach((v,i)=>{let item=row(list);item.style.cssText='justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #8090a033';let name=E('span','',item);E('small',String(i+1)+'. ',name);crest(name,{name:v.team,id:v.id});E('strong',v.name,name);E('strong',display(v[metric],metric),item)});if(sortedRows.length>limit)btn(list,'Visa fler spelare',()=>{limit+=30;paint()})}paint()}select.onchange=rank;rank()}
- switchRole('skater')
- }catch(e){if(r===rev){clear(p);text(p,'Spelarstatistiken är tillfälligt otillgänglig.');link(p,'Swehockeys officiella statistik ↗','https://stats.swehockey.se/Teams/Info/PlayersByTeam/20961');btn(p,'Försök igen',()=>show('Spelarstatistik'))}}
+ const pressed=(b,on)=>{b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on))};
+ function switchRole(next){role=next;metric=role==='skater'?'points':'sv';limit=30;draw()}
+ function logo(p,v){if(!CLUBS[v.team])return;let img=E('img','',p);img.className='playerLogo729';img.alt='';img.src='/team/'+CLUBS[v.team][2]+'.svg';img.onerror=()=>img.remove()}
+ function draw(){if(r!==rev)return;pressed(U,role==='skater');pressed(G,role==='goalie');pressed(R,view==='rank');pressed(C,view==='compare');clear(panel);
+ let all=d.rows.filter(x=>x.role===role),fields=Object.entries(modes[role]).filter(([k])=>all.some(x=>x[k]!=null));if(!fields.length){text(panel,'Inga verifierade siffror i denna grupp.');return}if(!fields.some(([k])=>k===metric))metric=fields[0][0];
+ const sorted=k=>all.filter(x=>x[k]!=null).sort((a,b)=>(k==='gaa'?a[k]-b[k]:b[k]-a[k])||a.name.localeCompare(b.name,'sv'));
+ if(view==='rank'){
+ let filters=E('div','',panel);filters.className='statFilter729';let ml=E('label','Statistik',filters),sel=E('select','',ml);sel.ariaLabel='Sortera efter statistik';for(const [k,l] of fields)E('option',l,sel).value=k;sel.value=metric;
+ let fl=E('label','Lag',filters),ts=E('select','',fl);ts.ariaLabel='Filtrera lag';E('option','Alla lag',ts).value='';for(const t of [...new Set(all.map(x=>x.team))].sort((a,b)=>a.localeCompare(b,'sv')))E('option',t,ts).value=t;ts.value=teamFilter;
+ sel.onchange=()=>{metric=sel.value;limit=30;paint()};ts.onchange=()=>{teamFilter=ts.value;limit=30;paint()};
+ let list=E('div','',panel);list.className='playerRank729';function paint(){clear(list);const rows=sorted(metric).filter(x=>!teamFilter||x.team===teamFilter);let h=E('div','',list);h.className='rankRow729 rankHead729';E('span','#',h);E('span','Spelare',h);E('span','M',h);E('span',modes[role][metric],h);rows.slice(0,limit).forEach((v,i)=>{const line=E('div','',list);line.className='rankRow729'+(v.team===s.team?' mine729':'');E('span',String(i+1),line);let name=E('div','',line);name.className='rankName729';logo(name,v);let identity=E('div','',name);E('strong',v.name,identity);E('small',v.id,identity);E('span',display(v.gp,'gp'),line);E('strong',display(v[metric],metric),line)});if(!rows.length)text(list,'Ingen statistik för valt lag.');if(rows.length>limit)btn(list,'Visa fler spelare',()=>{limit+=30;paint()}).className='morePlayers729'}paint()
+ }else{
+ let first=sorted(metric),selectors=E('div','',panel);selectors.className='compareSelectors729';let picks=[];
+ for(let i=0;i<2;i++){let label=E('label','Spelare '+(i+1),selectors);let select=E('select','',label);select.ariaLabel='Spelare '+(i+1);for(let [n,v] of all.entries()){let opt=E('option',v.name+' · '+v.id,select);opt.value=n}let remembered=chosen[role][i];select.value=String(remembered!=null&&all[remembered]?remembered:Math.max(0,all.indexOf(first[i]||first[0])));picks.push(select);select.onchange=compareNow}
+ let comparison=E('div','',panel);comparison.className='playerComparison729';function compareNow(){clear(comparison);let [x,y]=picks.map(sel=>all[Number(sel.value)]);if(!x||!y)return;chosen[role]=picks.map(sel=>Number(sel.value));let header=E('div','',comparison);header.className='compareRow729 compareHead729';E('span','Mått',header);for(const v of [x,y]){let who=E('div','',header);logo(who,v);E('strong',v.name,who);E('small',v.id,who)}for(const [k,label] of fields){let line=E('div','',comparison);line.className='compareRow729';E('span',label,line);for(const v of [x,y]){let cell=E('span',display(v[k],k),line);if(k!=='gp'&&k!=='pim'&&v[k]!=null&&x[k]!=null&&y[k]!=null&&x[k]!==y[k]&&(k==='gaa'?v[k]===Math.min(x[k],y[k]):v[k]===Math.max(x[k],y[k])))cell.className='better729'}}}compareNow()
+ }}
+ draw();
+ }catch(e){if(r===rev){status.textContent='Spelarstatistiken är tillfälligt otillgänglig.';link(host,'Swehockeys officiella statistik ↗','https://stats.swehockey.se/Teams/Info/PlayersByTeam/20961');btn(host,'Försök igen',()=>show('Spelarstatistik'))}}
 }
 function playMissingMatches(p){clear(p);E('small','NÄSTA MATCH',p);let c=card(p);E('strong',s.team,c);text(c,'Matchdata väntar på anslutning till en godkänd datakälla.');let tabs=row(p);tabs.className='tabs12';let list=E('div','',p);list.className='fixtures12';let draw=(future)=>{clear(list);a.classList.toggle('active',future);b.classList.toggle('active',!future);a.setAttribute('aria-pressed',String(future));b.setAttribute('aria-pressed',String(!future));text(list,future?'Kommande matcher kommer att visas här när datakällan är ansluten.':'Resultaten kommer att visas här när datakällan är ansluten.');link(list,future?'Officiellt spelschema ↗':'Officiella resultat ↗',future?'https://www.shl.se/game-schedule':'https://stats.swehockey.se/');btn(list,'Försök igen',()=>{scheduled=null;show('Hem')})};let a=btn(tabs,'Kommande',()=>draw(true)),b=btn(tabs,'Resultat',()=>draw(false));draw(true)}
 async function playWire(parent){let wrap=E('aside','',parent);wrap.className='wire21';wrap.hidden=true;try{let d=await api('magazine?scope=all&days=7'),rows=(d.items||[]).filter(a=>/\b(NHL|AHL|KHL|Liiga|JVM|VM|Juniorkronorna)\b/i.test(a.title+' '+a.summary));if(!rows.length||!wrap.isConnected)return;wrap.hidden=false;E('b','UTBLICK',wrap);let i=0,a=link(wrap,rows[0].title,rows[0].url);a.onclick=e=>{e.preventDefault();read(rows[i])};if(rows.length>1)btn(wrap,'›',()=>{i=(i+1)%rows.length;a.textContent=rows[i].title;a.href=rows[i].url}).ariaLabel='Nästa nyhet'}catch{}}
@@ -151,13 +170,64 @@ async function askPlay(req,env){
  return receipt724(json({answer,sources}),env);
  }catch{return json({error:'Frågan kunde inte behandlas.'},400)}
 }
+const socialClient729=String.raw`
+function telegram10(parent,team){
+ const panel=E('section','',parent);panel.className='telegram';const bar=row(panel);E('strong','HOCKEYTELEGRAM',bar);
+ let items=[],i=0,stopped=matchMedia('(prefers-reduced-motion: reduce)').matches,mode='Alla',ready=false,error=false,busy=false;
+ const pause=btn(bar,'',()=>{stopped=!stopped;label()});function label(){pause.textContent=stopped?'Spela':'Pausa'}label();btn(bar,'↻',update).ariaLabel='Uppdatera Hockeytelegram';
+ const meta=E('div','',panel);meta.className='socialMeta729';
+ const page=E('a','Hämtar Instagram…',panel);page.className='postPage';page.target='_blank';page.rel='noopener noreferrer';
+ const readArea=E('div','',panel);readArea.className='socialRead729';
+ const foot=row(panel),before=btn(foot,'‹',()=>showPost(i-1));before.ariaLabel='Föregående inlägg';const count=E('span','',foot);const after=btn(foot,'›',()=>showPost(i+1));after.ariaLabel='Nästa inlägg';
+ const favs=()=>{try{return JSON.parse(localStorage['fav14:'+team]||'[]')}catch{return []}};
+ const rows=()=>mode==='Alla'?items:items.filter(x=>favs().includes(x.url));
+ const like=btn(foot,'♡ Gilla',()=>{let x=rows()[i];if(!x)return;try{const a=favs();localStorage['fav14:'+team]=JSON.stringify(a.includes(x.url)?a.filter(y=>y!==x.url):[x.url,...a].slice(0,200));showPost(i)}catch{}});like.title='Spara på den här enheten';
+ const switcher=btn(foot,'Gillade',()=>{mode=mode==='Alla'?'Gillade':'Alla';showPost(0)});
+ function instagramEmbed(url){try{let u=new URL(url);if(u.hostname==='www.instagram.com'&&/^\/(p|reel|tv)\/[A-Za-z0-9_-]+\/?$/.test(u.pathname))return u.origin+u.pathname.replace(/\/?$/,'/')+'embed/'}catch{}return null}
+ function showPost(n){
+  const a=rows();clear(page);clear(readArea);pause.hidden=a.length<2;foot.hidden=!a.length&&mode==='Alla';for(const el of [before,after,count])el.hidden=a.length<2;like.hidden=!a.length;switcher.textContent=mode==='Alla'?'Gillade':'Alla inlägg';
+  if(!a.length){page.removeAttribute('href');page.textContent=mode==='Gillade'?'Inga gillade inlägg ännu.':!ready?'Hämtar sociala medier…':error?'Instagram/Facebook svarar inte just nu.':'Inga aktuella sociala inlägg för '+team+'.';return}
+  i=(n+a.length)%a.length;let x=a[i];page.href=x.url;let slide=E('span','',page);E('small',[x.source,date(x.date),x.by,Number.isFinite(x.likes)?x.likes.toLocaleString('sv-SE')+' gilla-markeringar':''].filter(Boolean).join(' · '),slide);E('span',x.text,slide);E('b','Läs originalet ↗',slide);count.textContent=(i+1)+' / '+a.length;
+  let embed=instagramEmbed(x.url);if(embed){btn(readArea,'Visa Instagram-inlägget här',()=>{let existing=readArea.querySelector('iframe');if(existing){existing.remove();return}stopped=true;label();let frame=E('iframe','',readArea);frame.title='Originalinlägg på Instagram';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms');frame.referrerPolicy='no-referrer';frame.src=embed;E('small','Om Instagram blockerar visningen, använd länken till originalet.',readArea)})}
+  const liked=favs().includes(x.url);like.textContent=liked?'♥ Gillat':'♡ Gilla';like.setAttribute('aria-pressed',String(liked));
+ }
+ async function update(){if(busy)return;busy=true;try{
+  const [base,selected]=await Promise.allSettled([api('telegram?team='+encodeURIComponent(team)),api('forum?tips=1&team='+encodeURIComponent(team))]);if(!panel.isConnected)return;
+  const prior=rows()[i]?.url,d=base.value||{};const chosen=(selected.value?.tips||[]).filter(x=>['p','reel','tv'].includes(x.format)&&/^[A-Za-z0-9_-]+$/.test(x.code)).map(x=>({url:'https://www.instagram.com/'+x.format+'/'+x.code+'/',text:'Publikt Instagram-inlägg tipsat av Hockey Insider.',date:x.ts,source:'Instagram',by:'Tips'}));
+  let seen=new Set();items=[...(d.items||[]),...chosen].filter(x=>x.text&&/^https:\/\//.test(x.url)&&!seen.has(x.url)&&seen.add(x.url));clear(meta);
+  for(const z of d.sources||[])E('span',z.label+' '+(z.configured===true?'· '+z.count+' inlägg':z.configured===false?'· ej anslutet':'· svarar inte'),meta);
+  ready=true;error=base.status==='rejected'||(d.sources||[]).every(x=>x.configured==null);showPost(Math.max(0,rows().findIndex(x=>x.url===prior)));
+ }finally{busy=false}}
+ showPost(0);update();let t=0,timer=setInterval(()=>{if(!panel.isConnected)return clearInterval(timer);if(document.hidden||panel.contains(document.activeElement)||readArea.querySelector('iframe'))return;if(++t%120===0)update();else if(!stopped&&rows().length>1)showPost(i+1)},8000)
+}
+`;
+const style729=String.raw`
+.band:not([hidden]){display:grid!important;grid-template-columns:22px minmax(0,1fr) 22px;gap:0;align-items:stretch;width:100%;box-sizing:border-box;overflow:hidden}
+body:has(.clubHero) .band{display:none!important}.band[hidden]{display:none!important}
+.band .rail{width:100%;min-width:0;max-width:100%;grid-column:2;grid-row:1;overflow-x:auto;overflow-y:hidden;scroll-behavior:auto}.band>button:first-child{grid-column:1;grid-row:1}.band>button:nth-of-type(2){grid-column:3;grid-row:1}
+.band .bandSource{grid-column:1/-1;grid-row:2;margin:0 6px 1px;padding:0;justify-self:end;width:auto;max-width:100%;font-size:10px;line-height:1.15;opacity:.72;text-decoration:none}
+.band .bandMessage{min-width:0;width:100%;padding:5px;text-align:center;font-size:12px}.band .bandMessage a{display:inline}
+.band .game9{min-width:146px}.band .fixture .row{flex-wrap:nowrap}
+@media(max-width:600px){.band .game9{width:50%;flex-basis:50%;min-width:142px;max-width:200px}.band .miniOdds:not([hidden]){max-width:166px}.bandSource{font-size:9px!important}}
+.compactData729{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;color:var(--muted,#617288);font-size:11px!important;line-height:1.3;margin:3px 0 7px}.compactData729 a{display:inline!important;font-size:inherit!important;margin:0;padding:0;white-space:nowrap}
+.tableNotes729{margin:6px 0;font-size:11px;line-height:1.4}.tableNotes729 summary{cursor:pointer;font-size:11px;font-weight:600;opacity:.85}
+.tableNotes729 .zones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0}.tableNotes729 .zones span{font-size:11px;padding:4px;text-align:center}
+.tableNotes729 p{margin:4px 0;font-size:11px}.tableNotes729 small{font-size:10.5px}
+.playerStats729{max-width:920px;margin:0 auto;width:100%;min-width:0}.playerTitle729{display:flex;justify-content:space-between;align-items:center;margin:0 0 2px}.playerTitle729 h2{margin:0}.playerTitle729 button{font-size:12px;padding:6px 10px}
+.statToggle729{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:8px 0;background:var(--line,#dce5ef);border-radius:11px;padding:4px}.statToggle729 button{width:100%;min-width:0;border:0;border-radius:8px;padding:10px 5px;font-weight:650;font-size:13px}.statView729{background:transparent;padding:0;margin:8px 0}.statView729 button{border:1px solid var(--line,#dce5ef)}
+.statPanel729{padding:10px!important;overflow:hidden}.statFilter729,.compareSelectors729{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0 0 12px}.statFilter729 label,.compareSelectors729 label{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:600}.statFilter729 select,.compareSelectors729 select{width:100%;min-width:0;max-width:100%;font-size:13px;padding:9px 5px}
+.rankRow729{display:grid;grid-template-columns:24px minmax(0,1fr) 34px minmax(56px,auto);align-items:center;gap:5px;padding:10px 2px;border-bottom:1px solid var(--line,#dce5ef);font-size:13px;font-variant-numeric:tabular-nums;min-width:0}.rankRow729>span:first-child{font-size:12px;opacity:.75;text-align:center}.rankRow729>:nth-child(3),.rankRow729>:nth-child(4){text-align:right}.rankRow729>:last-child{white-space:normal}.rankHead729{font-size:11px;font-weight:650;padding:7px 2px;opacity:.82}.rankName729{display:flex;gap:8px;align-items:center;min-width:0}.rankName729>div{min-width:0}.rankName729 strong{display:block;font-size:13px;line-height:1.2;overflow-wrap:anywhere}.rankName729 small,.compareHead729 small{display:block;font-size:10px;opacity:.75}.playerLogo729{width:27px;height:27px;object-fit:contain;flex:0 0 27px}.mine729{background:color-mix(in srgb,var(--club) 8%,transparent);border-radius:5px}.morePlayers729{display:block;width:100%;margin-top:8px}
+.compareRow729{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line,#dce5ef);font-size:13px;font-variant-numeric:tabular-nums}.compareRow729>:not(:first-child){text-align:center;min-width:0}.compareHead729 strong{display:block;font-size:12px;overflow-wrap:anywhere;line-height:1.2}.compareHead729 .playerLogo729{width:32px;height:32px;margin:0 auto 3px}.compareRow729 .better729{font-weight:750;color:#197044;background:#b3e8c34d;border-radius:6px;padding:5px 0}.compareHead729{align-items:end}.compareRow729>span:first-child{overflow-wrap:anywhere}
+:root[data-theme79=dark] .compareRow729 .better729{color:#c3ffe0;background:#19563a}
+.telegram .socialMeta729{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:10px;line-height:1.2;margin:4px 0;opacity:.85}.telegram .socialRead729{margin:4px 0}.telegram .socialRead729 button{font-size:12px;padding:5px 8px}.telegram .socialRead729 iframe{width:100%;height:430px;border:0;border-radius:10px;background:#fff}.telegram .postPage span span{overflow-wrap:anywhere}
+`;
 function replaceBlock(h,a,b,next){let start=h.indexOf(a),end=h.indexOf(b,start+a.length);if(start<0||end<0)throw Error('7.24-kompatibilitet: '+a+' saknas');return h.slice(0,start)+next+'\n'+h.slice(end)}
 function requireReplace(h,a,b){if(!h.includes(a))throw Error('7.24-kompatibilitet: '+a+' saknas');return h.replace(a,b)}
 export function enhancePlay(h,dataApproved=false,oddsEnabled=false,telegramEnabled=false){
  h=h.replace(/<meta property="og:image"[^>]*>/g,'').replace(/<meta property="og:url"[^>]*>/g,'').replace('Se matcher, jämför odds och fråga om ditt favoritlag i SHL.','Nyheter och hockey för ditt favoritlag. Fristående hockeyapp.');
- h=h.replaceAll('SHL Insider','Hockey Insider').replaceAll('SHL <span','HOCKEY <span').replaceAll('Version 7.24','Version 7.28 · Play').replaceAll('https://sportality.cdn.s8y.se/team-logos/','/team/').replaceAll('/icon.png','/icon.svg');
+ h=h.replaceAll('SHL Insider','Hockey Insider').replaceAll('SHL <span','HOCKEY <span').replaceAll('Version 7.24','Version 7.29 · Play').replaceAll('https://sportality.cdn.s8y.se/team-logos/','/team/').replaceAll('/icon.png','/icon.svg');
  h=requireReplace(h,'</style><header>',` .playNote{font-size:.77rem;line-height:1.35;color:#62768b;margin:4px 0}${oddsEnabled?'.matchMiniOdds{margin:0 12px 8px;max-width:290px}.oddsUnavailable{font-size:.68rem;opacity:.76;text-align:center;padding:3px}.miniOdds .book12{cursor:default}':'.miniOdds,.odds9{display:none!important}'}.playReader p{font-size:1.04rem;line-height:1.7;margin:12px 0}.sourceReader{display:grid;gap:8px;margin:12px 0}.sourceReader iframe{width:100%;height:75vh;min-height:320px;border:1px solid #8794a2;border-radius:8px;background:#fff}.video-card iframe{min-height:200px;min-width:200px}.playRights{padding:12px;color:inherit}</style><header>`);
- h=requireReplace(h,'<small>Version 7.28 · Play</small>','<small>Version 7.28 · Play</small><p class="playNote">Fristående hockeyapp · inte officiell</p>');
+ h=requireReplace(h,'<small>Version 7.29 · Play</small>','<small>Version 7.29 · Play</small><p class="playNote">Fristående hockeyapp · inte officiell</p>');
  // Keep the original magazine, pages, search, watch list, inbox and notifications; replace only their content adapters.
  h=requireReplace(h,"E('h2','Hockeybladet',mast)","E('h2','Hockeymagasinet',mast)");
  h=replaceBlock(h,'function selectNews(items,team,q,days,scope=','function archiveTerms(', '');
@@ -177,10 +247,7 @@ export function enhancePlay(h,dataApproved=false,oddsEnabled=false,telegramEnabl
  h=replaceBlock(h,'function iceGallery(hero){','async function home(){',`function iceGallery(hero){hero.classList.add('search61');let images=[E('img','',hero),E('img','',hero)],keys=['hero','30','hockey','stats'],idx=0,front=0,timer,paused=matchMedia('(prefers-reduced-motion: reduce)').matches;let foot;images[0].src='/hero.webp';images[0].alt='';images[0].className='lit';searchHome(hero);foot=E('div','',hero);foot.className='iceFoot';let credit=E('details','',foot);credit.className='galleryCredit715';E('summary','© Foto',credit);let info=E('div','',credit);info.className='galleryCreditPanel715';const srcs={hero:['/hero.webp','Färjestad–Brynäs · Bene Riobó','https://commons.wikimedia.org/wiki/File:F%C3%A4rjestad_BK_vs_Bryn%C3%A4s_IF.jpg'],'30':['/ice19/30.webp','Djurgården–Färjestad · Rolandhino1','https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_30.jpg']};function photoCredit(){clear(info);let a=srcs[keys[idx]];if(a){link(info,a[1],a[2]);text(info,'Skalad/beskuren WebP · ');link(info,'CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/');link(info,'Bildfil (samma licens)',a[0])}else text(info,'Redaktionellt arkivfoto – källa och licens under Fotokällor i snabbbaren.')}photoCredit();let pause=btn(foot,'',()=>{paused=!paused;sync()});btn(foot,'›',advance).ariaLabel='Nästa matchbild';function sync(){clearTimeout(timer);pause.textContent=paused?'▶':'Ⅱ';pause.ariaLabel=paused?'Starta bildspel':'Pausa bildspel';if(!paused&&hero.isConnected)timer=setTimeout(()=>{if(!hero.isConnected)return;if(document.hidden||credit.open||hero.querySelector('input:focus'))sync();else advance()},7000)}function advance(){idx=(idx+1)%keys.length;let target=images[1-front];target.alt='';target.onload=()=>{images[front].classList.remove('lit');target.classList.add('lit');front=1-front;sync()};target.onerror=sync;photoCredit();target.src=srcs[keys[idx]]?.[0]||'/shortcut/713/'+keys[idx]+'.webp'}sync()}`);
  // Keep the original media players. Only publicly syndicated podcast audio and YouTube's standard embed player are permitted.
  h=requireReplace(h,"frame.allow='fullscreen; encrypted-media; picture-in-picture'","frame.allow='fullscreen; encrypted-media; picture-in-picture'");
- h=requireReplace(h,"const [base,fans,selected]=await Promise.allSettled([socialPosts12(team),api('supporters?club='+encodeURIComponent(CLUBS[team][0])),api('forum?tips=1&team='+encodeURIComponent(team))])","const [base,fans,selected]=await Promise.allSettled(["+(telegramEnabled?"api('telegram?team='+encodeURIComponent(team)).then(d=>d.items||[])":"Promise.resolve([])")+",Promise.resolve({posts:[]}),api('forum?tips=1&team='+encodeURIComponent(team))])");
- h=requireReplace(h,"text:x.title,date:x.ts,source:'Instagram'","text:'Tipsat offentligt inlägg',date:x.ts,source:'Instagram'");
- h=requireReplace(h,"E('b','Öppna inlägget ↗',slide)","E('b',x.kind==='news'?'Läs hos källan ↗':'Öppna inlägget ↗',slide)");
- h=requireReplace(h,"showPost(0);update()","showPost(0);update();btn(bar,'↻',update).ariaLabel='Uppdatera Hockeytelegram';hint.textContent='Klubbnyheter, publika tips och anslutna sociala flöden.'");
+ if(telegramEnabled)h=replaceBlock(h,'function telegram10(parent,team){','function match9(p,g){',socialClient729);
  if(!oddsEnabled){
  h=requireReplace(h,"let odds=E('details','',main);odds.className='odds9';E('summary','Jämför matchodds',odds);odds.ontoggle=()=>{if(odds.open&&odds.children.length===1){let od=E('section','',odds);od.className='marketBox';board61(od,r)}}",'');
  h=requireReplace(h,'if(!checked||now-checked>=(fast?60000:300000)){checked=now;prices9(!!fast)}','');
@@ -199,22 +266,29 @@ export function enhancePlay(h,dataApproved=false,oddsEnabled=false,telegramEnabl
  // Matchcenter and all original controls stay in place even while the old data source is awaiting approval.
  h=requireReplace(h,"api('games').then(d=>renderMatches(d,false)).catch(e=>{if(r===rev)fail(match,e)})","api('games').then(d=>renderMatches(d,false)).catch(e=>{if(r===rev)playMissingMatches(match)})");
  h=requireReplace(h,"if(!games.length)return text(match,'Inga matchuppgifter för valt lag.')","if(!games.length){if(d.partial){text(match,'Inga matcher i datakällans aktuella tidsfönster.');link(match,'Officiellt spelschema ↗','https://www.shl.se/game-schedule');return}return playMissingMatches(match)}");
- h=requireReplace(h,"rail.textContent='Spelschemat kunde inte hämtas.'","clear(rail);E('small','Matchcenter · spelschema inväntar datakälla',rail);link(rail,'Officiellt spelschema ↗','https://www.shl.se/game-schedule')");
+ h=requireReplace(h,"rail.textContent='Spelschemat kunde inte hämtas.'","clear(rail);let message=E('div','',rail);message.className='bandMessage';E('small','Matchdata hämtas igen om en stund.',message);btn(message,'Försök igen',()=>{scheduled=null;update()});link(message,'Spelschema ↗','https://www.shl.se/game-schedule')");
  h=requireReplace(h,"E('small',d.source+' · '+date(d.updatedAt)+' · Resultat kan vara fördröjda',match)","E('small',d.source+' · '+date(d.updatedAt)+(d.editorial?' · Inte live':' · Resultat kan vara fördröjda'),match);if(d.sourceUrl)link(match,'Data: '+d.source,d.sourceUrl);if(d.partial)E('small','Begränsat tidsfönster: senaste och närmaste matchdagar.',match)");
- h=requireReplace(h,"E('small',d.source+' · Grundserie '+(d.season-1)+'/'+d.season+' · '+date(d.updatedAt),p).className='foot15';","E('small',d.source+' · Grundserie '+(d.season-1)+'/'+d.season+' · '+date(d.updatedAt),p).className='foot15';if(d.sourceUrl)link(p,'Data: '+d.source,d.sourceUrl);");
+ h=requireReplace(h,"E('small',d.source+' · Grundserie '+(d.season-1)+'/'+d.season+' · '+date(d.updatedAt),p).className='foot15';","let src=E('small','Grundserien '+(d.season-1)+'/'+String(d.season).slice(-2)+' · '+date(d.updatedAt),p);src.className='compactData729';if(d.sourceUrl)link(src,d.source.includes('Swehockey')?'Swehockey ↗':'Källa ↗',d.sourceUrl);");
+ h=requireReplace(h,"foot=E('div','',p),legend=row(foot);foot.className='foot15';","foot=E('details','',p),title=E('summary','Streck & tabellförklaring',foot),legend=row(foot);foot.className='tableNotes729';");
+ h=requireReplace(h,"M = matcher · V = vinster · F = förluster (inkl. förlängning och straffar). Målskillnad = gjorda minus insläppta mål.","M = matcher · V = vinster · F = förluster (inkl. övertid) · +/- = målskillnad.");
+ h=requireReplace(h,"Visa målstatistik på mobil","Målstatistik");
+ h=requireReplace(h,"Endast verifierbara värden från leverantören visas. Powerplay, boxplay, skotteffektivitet och räddningsprocent visas när Swehockeys data är tillgänglig.","Endast tillgängliga värden visas.");
  h=requireReplace(h,"if(r===rev)fail(p,e)}}\nfunction leagueTable","if(r===rev){fail(p,e);link(p,'Officiell tabell ↗','https://www.shl.se/standings');E('h2','Lagjämförelse & statistik',main);let c=card(main);text(c,'Diagram och lagjämförelser visas när datakällan är ansluten.')}}}\nfunction leagueTable");
  h=requireReplace(h,"else E('small','Swehockey · Resultat kan vara fördröjda',list)","else E('small',d.source+' · Resultat kan vara fördröjda',list);if(d.sourceUrl)link(list,'Data: '+d.source,d.sourceUrl)");
  h=requireReplace(h,"let {games,stale}=await schedule(),all=games.slice()","let data=await schedule(),{games,stale}=data,all=games.slice()");
- h=requireReplace(h,"rail.scrollLeft=offset||", "if(data.sourceUrl){let credit=wrap.querySelector('.bandSource');if(!credit){credit=link(wrap,'Data: '+data.source,data.sourceUrl);credit.className='bandSource'}credit.textContent='Data: '+data.source;credit.href=data.sourceUrl;credit.title=data.source}rail.scrollLeft=offset||");
-  h=requireReplace(h,"['stats','Statistik',()=>nav22('Statistik')]","['stats','Statistik',()=>nav22('Statistik')],['stats','Spelarstatistik',()=>nav22('Spelarstatistik')]");
+ h=requireReplace(h,"rail.scrollLeft=offset||", "if(data.sourceUrl){let credit=wrap.querySelector('.bandSource');if(!credit){credit=link(wrap,'Swehockey ↗',data.sourceUrl);credit.className='bandSource'}credit.textContent=data.source.includes('Swehockey')?'Swehockey ↗':'Matchkälla ↗';credit.href=data.sourceUrl;credit.title=data.source}rail.scrollLeft=offset||");
+  h=requireReplace(h,"['stats','Statistik',()=>nav22('Statistik')]","['stats','Statistik',()=>nav22('Statistik')],['playerstats','Spelarstatistik',()=>nav22('Spelarstatistik')]");
+ h=requireReplace(h,"pic.src='/shortcut/713/'+icon+'.webp'","pic.src=icon==='playerstats'?'/ice19/30.webp':'/shortcut/713/'+icon+'.webp'");
+ h=requireReplace(h,"E('summary','Fotokällor',credit);E('p','Redaktionella arkivbilder.","E('summary','Fotokällor',credit);let playerCredit=E('p','Spelarstatistik · Djurgården–Färjestad, Rolandhino1 · ',credit);link(playerCredit,'CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/');link(playerCredit,'Foto ↗','https://commons.wikimedia.org/wiki/File:Djurg%C3%A5rden-F%C3%A4rjestad_20190129_30.jpg');E('p','Redaktionella arkivbilder.");
  h=requireReplace(h,"'Biljetter','Skitbraket','Outsider','Ikväll'].find","'Biljetter','Skitbraket','Outsider','Ikväll','Spelarstatistik'].find");
  h=requireReplace(h,'Statistik:stats,Media:fans','Statistik:stats,Spelarstatistik:playerStats727,Media:fans');
  h=requireReplace(h,'matchExtra79(d,g);if(g.matchId)',"if(g.matchId)matchExtra79(d,g);else if(g.sourceUrl)link(d,'Fler matchuppgifter ↗',g.sourceUrl);if(g.matchId)");
+ h=requireReplace(h,'</style><header>',style729+'</style><header>');
  return h;
 }
 const paused=new Set(['/api/odds','/api/ai-search','/api/digest','/api/news','/api/search','/api/club-archive','/api/instagram','/api/facebook','/api/telegram','/api/supporters']);
 const sport=new Set(['/api/table','/api/games','/api/player-stats','/api/squad','/api/lines','/api/after-match']);
-const csp="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com https://img.youtube.com; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com "+readDomains.map(d=>'https://'+d+' https://*.'+d).join(' ')+"; media-src https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+const csp="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com https://img.youtube.com; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.instagram.com "+readDomains.map(d=>'https://'+d+' https://*.'+d).join(' ')+"; media-src https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 export default {async scheduled(controller,env,ctx){ctx.waitUntil(refreshDigest(env));ctx.waitUntil(refreshSport(env))},async fetch(req,env={},ctx){
  const u=new URL(req.url),p=u.pathname,dataApproved=sweBeta(env),oddsEnabled=env.BETA_ODDS_DISPLAY==='true',telegramEnabled=env.PLAY_TELEGRAM_ENABLED==='true';
  if(p==='/api/odds'&&req.method==='GET'&&oddsEnabled)return playOdds(env);
