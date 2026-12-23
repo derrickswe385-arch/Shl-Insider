@@ -1,1 +1,14 @@
-{"name":"shl-insider","version":"7.20.0","private":true,"type":"module","scripts":{"test":"node --test test.mjs launch-security.test.mjs stability724.test.mjs","dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"^4.0.0"}}
+{
+  "name": "shl-insider",
+  "version": "7.25.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test.mjs launch-security.test.mjs stability724.test.mjs play725.test.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
