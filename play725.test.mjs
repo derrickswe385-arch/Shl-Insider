@@ -5,7 +5,7 @@ import app,{safeURL,linkItems,LICENSED_ARTICLES,PACKAGE} from './play725.js';
 import {shortcutCard713} from './shortcutCards713.js';
 const req=(path,opts)=>new Request('https://candidate.example'+path,opts);
 test('Play candidate uses distinct branding, new news layout and no external logo requests',async()=>{
- for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.34/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
+ for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.35/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
 });
 test('Protected old endpoints reject before network access',async()=>{for(const path of ['/api/odds','/api/ai-search','/api/news?feed=shl','/api/search?q=abc','/api/club-archive','/api/lines','/api/squad'])assert.equal((await app.fetch(req(path))).status,403,path);for(const path of ['/ice19/50.webp','/shortcut/712/news.webp','/shortcut/713/unknown.webp'])assert.equal((await app.fetch(req(path))).status,404)});
 test('No permission defaults to directory, no copied headlines or fulltext',async()=>{let r=await app.fetch(req('/api/magazine?team=F%C3%A4rjestad%20BK'));let d=await r.json();assert.equal(d.approved,0);assert.deepEqual(d.items,[]);assert.ok(d.links.some(x=>x.name==='Färjestad BK'));assert.equal(LICENSED_ARTICLES.length,0);});
@@ -46,4 +46,39 @@ test('7.33: source previews on regular articles and original reader; eight tabs,
  assert.ok(h.includes("b.ariaLabel=t"));assert.match(h,/navTap733/);assert.match(h,/prefers-reduced-motion:reduce/);assert.match(h,/tapShortcut715/);
  assert.ok(h.includes("for(const related of a.related||[])"));
  assert.ok(h.includes("forumHistory733.restore(saved)"));assert.ok(h.includes("history.pushState({forum733:after}"));assert.ok(h.includes("restoreScroll733=Math.max"));
+});
+
+test('7.35: chat keeps bounded follow-up context, reads linked RSS teasers, and uses the functioning Mistral model',async()=>{
+ const now=new Date().toISOString();
+ const stories=[{title:'Isac Hedqvist klar till 2031!',summary:'',shortPreview:'Hedqvist hade tidigare ett avtal med Luleå till 2028.',date:now,source:'Luleå HF',url:'https://www.luleahockey.se/article/test/view',teams:['Luleå HF'],mode:'link',kind:'Kontraktsbesked',titleOrigin:'source'},{title:'Annat kontraktsbesked',summary:'En helt annan klubb förlänger ett avtal.',date:now,source:'Rögle BK',url:'https://www.roglebk.se/article/test/view',teams:['Rögle BK'],mode:'editorial',kind:'Kontraktsbesked'}];
+ const env={PLAY_NEWS:{idFromName:()=>1,get:()=>({fetch:async()=>Response.json({items:stories,updatedAt:now})})},FORUM:{idFromName:()=>2,get:()=>({fetch:async()=>Response.json({ok:true,id:'test'})})}};
+ let call;
+ env.AI={run:async(model,opts)=>{call={model,data:JSON.parse(opts.messages[1].content),system:opts.messages[0].content};return {response:'Det nya avtalet gäller till 2031. [1]'}}};
+ const request=new Request('https://candidate.example/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team:'Färjestad BK',q:'Och hur länge gäller det?',history:[{q:'Vad hände med Isac Hedqvist i Luleå?',answer:'Vi talar om hans kontrakt.'}]})});
+ const d=await (await app.fetch(request,env)).json();assert.equal(d.mode,'chat');assert.match(d.answer,/2031/);
+ assert.equal(call.model,'@cf/mistralai/mistral-small-3.1-24b-instruct');assert.equal(call.data.tidigare[0].q,'Vad hände med Isac Hedqvist i Luleå?');assert.deepEqual(call.data.berordaLag,['Luleå HF']);assert.match(call.data.underlag[0].fakta,/2028/);assert.equal(call.data.underlag.length,1);assert.equal(d.sources[0].url,stories[0].url);
+});
+test('7.35: general hockey question can be answered without any indexed news; no invented citations; other tabs untouched',async()=>{
+ let prompt;
+ const env={FORUM:{idFromName:()=>2,get:()=>({fetch:async()=>Response.json({ok:true,id:'test'})})},AI:{run:async(_,opts)=>{prompt=opts;return {response:'Icing innebär förenklat att pucken skickas förbi motståndarnas förlängda mållinje från egen planhalva. Spelet stoppas om villkoren är uppfyllda.'}}}};
+ const r=await app.fetch(new Request('https://candidate.example/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team:'Färjestad BK',q:'Vad är icing?'})}),env);const d=await r.json();assert.equal(d.mode,'chat');assert.equal(d.sources.length,0);assert.match(d.answer,/Icing/);assert.deepEqual(JSON.parse(prompt.messages[1].content).underlag,[]);
+ const h=await (await app.fetch(req('/'))).text();assert.match(h,/Fråga om laget eller hockey/);assert.match(h,/slice\(-4\)/);assert.ok(h.includes("reply.style.whiteSpace='pre-wrap'"));assert.match(h,/navTap733/);
+});
+test('7.35: chat keeps team news specific, supports explicit other club, and handles broad league stats',async()=>{
+ const {chatIntent735,rankChatNews735,chatSources735,directChat735}=await import('./playChat735.js');
+ const teams={'Färjestad BK':['FBK'],'Luleå HF':['LHF'],'Rögle BK':['RBK']};
+ const date=new Date().toISOString(),stories=[{title:'Färjestad har skadade forwards',url:'https://www.farjestadbk.se/a',source:'Färjestad BK',summary:'Två forwards saknas.',kind:'Skadeläge',teams:['Färjestad BK'],date},{title:'Rögles skadade forwards',url:'https://www.roglebk.se/a',source:'Rögle BK',summary:'Två forwards saknas.',kind:'Skadeläge',teams:['Rögle BK'],date}];
+ const normal=chatIntent735('Vilka spelare är skadade? ',[],'Färjestad BK',teams);assert.deepEqual(rankChatNews735(stories,normal).map(x=>x.source),['Färjestad BK']);
+ const other=chatIntent735('Vilka spelare är skadade i Rögle?',[],'Färjestad BK',teams);assert.deepEqual(rankChatNews735(stories,other).map(x=>x.source),['Rögle BK']);
+ const league=chatIntent735('Vem leder poängligan?',[],'Luleå HF',teams);assert.deepEqual(league.preferred,[]);assert.ok(league.players);
+ const next=chatIntent735('När är Luleås nästa match?',[],'Färjestad BK',teams);const data=chatSources735(next,[],{source:'Testkälla',sourceUrl:'https://www.shl.se/game-schedule',updatedAt:date,games:[{date:new Date(Date.now()+86400000).toISOString(),home:{name:'Luleå HF'},away:{name:'Rögle BK'},hs:null,as:null}]},null,null);
+ assert.match(directChat735(next,data).answer,/Luleå HF spelar nästa/);
+});
+test('7.35: AI quota denial is transparent and invalid model source references never get rendered as real answers',async()=>{
+ const date=new Date().toISOString(),news={title:'Färjestad förlänger ett avtal',url:'https://www.farjestadbk.se/a',source:'Färjestad BK',summary:'En kontraktsförlängning har meddelats.',kind:'Kontraktsbesked',teams:['Färjestad BK'],date};
+ const env={PLAY_NEWS:{idFromName:()=>1,get:()=>({fetch:async()=>Response.json({items:[news]})})},FORUM:{idFromName:()=>2,get:()=>({fetch:async()=>Response.json({error:'gräns'},{status:429})})},AI:{run:async()=>{throw Error('must not call')}}};
+ const ask=()=>new Request('https://candidate.example/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team:'Färjestad BK',q:'Kontraktsbesked?'})});
+ let d=await(await app.fetch(ask(),env)).json();assert.equal(d.fallback,true);assert.match(d.answer,/skyddsgräns/);
+ env.FORUM={idFromName:()=>2,get:()=>({fetch:async()=>Response.json({ok:true})})};env.AI={run:async()=>({response:'Denna uppgift kommer enligt källa [99].'})};
+ d=await(await app.fetch(ask(),env)).json();assert.equal(d.fallback,true);assert.ok(!d.answer.includes('[99]'));
 });
