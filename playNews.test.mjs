@@ -70,3 +70,16 @@ test('Prefer publisher RSS facts for identical URL while retaining existing rela
 test('Provider error classified without publishing raw exception details',async()=>{
  const d=await makeDigest(valid,{run:async()=>{throw Error('5028 deprecated model (private provider details)')}});assert.equal(d.aiState,'unavailable');assert.equal(d.aiReason,'model');assert.ok(!JSON.stringify(d).includes('private provider details'));
 });
+test('A distinct public RSS fragment is present immediately, with a strict length bound; AI and longer licensed excerpts still take precedence',async()=>{
+ const d=await makeDigest(permittedFeed,null,{},now);
+ assert.equal(d.mode,'link');assert.ok(d.shortPreview);assert.ok(d.shortPreview.length<=56);assert.ok(d.shortPreview.split(/\s+/).length<=7);assert.equal(d.summary,'');assert.ok(testDescription.startsWith(d.shortPreview.replace(/…$/,'')));assert.ok(!JSON.stringify(d).includes(testDescription));
+ for(const m of [{...permittedFeed,discovery:'GDELT'},{...permittedFeed,excerpt:permittedFeed.headline},{...permittedFeed,excerpt:'Läs mer om artikeln på vår webbplats här.'},{...permittedFeed,dateType:'indexed'}])assert.equal((await makeDigest(m,null,{},now)).shortPreview,undefined);
+ const rich=await makeDigest(permittedFeed,{run:async()=>({response:'Färjestad arbetar med förhandlingar om spelaravtalen.'})},{},now);assert.equal(rich.mode,'ai-summary');assert.equal(rich.shortPreview,undefined)
+});
+test('Previously empty link rows acquire distinct RSS previews without a new AI call, preserving existing related stories and retry limits',async()=>{
+ const prior={...await makeDigest(permittedFeed,null,{},now),aiAttempts731:3,related:[{source:'Testkälla',url:'https://www.shl.se/article/other'}]};delete prior.shortPreview;
+ const xml='<rss><channel><item><title>'+permittedFeed.headline+'</title><link>'+permittedFeed.url+'</link><pubDate>'+new Date(now).toUTCString()+'</pubDate><description>'+testDescription+'</description></item></channel></rss>';
+ let calls=0;
+ const r=await collectDigest([prior],{PLAY_SHL_RSS:'true',AI:{run:async()=>{calls++;throw Error('not expected')}}},async url=>url.includes('gdelt')?Response.json({articles:[]}):new Response(xml),now,0);
+ assert.equal(calls,0);assert.equal(r.length,1);assert.ok(r[0].shortPreview);assert.deepEqual(r[0].related,prior.related);assert.equal(r[0].aiAttempts731,3);
+});

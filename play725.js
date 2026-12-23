@@ -12,7 +12,7 @@ import {shortcutCard731,artKeys731} from './shortcutCards731.js';
 export {HockeyForum,PlayNewsDigest};
 const shortcutPhotoKeys=new Set(['hockey','news','shirt','stats','media','forum','bell','ticket','fire','globe','goal','outsider']);
 export const PACKAGE='se.hockeyinsider.app';
-export const VERSION='7.32';
+export const VERSION='7.33';
 const clubs={'Färjestad BK':['FBK','farjestadbk.se','fbk1_fbk'],'Brynäs IF':['BIF','brynas.se','bif1_bif'],'Frölunda HC':['FRÖ','frolundahockey.com','fhc1_fhc'],'Luleå HF':['LHF','luleahockey.se','lhf1_lhf'],'Skellefteå AIK':['SKE','skellefteaaik.se','saik1_saik'],'Rögle BK':['RBK','roglebk.se','rbk1_rbk'],'Växjö Lakers HC':['VÄX','vaxjolakers.se','vlh1_vlh'],'Örebro HK':['ÖHK','orebrohockey.se','ohk1_ohk'],'Timrå IK':['TIK','timraik.se','tik1_tik'],'IF Malmö Redhawks':['MIF','malmoredhawks.com','mif1_mif'],'Linköping HC':['LHC','lhc.eu','lhc1_lhc'],'HV 71':['HV71','hv71.se','hv711_hv71'],'Djurgårdens IF':['DIF','difhockey.se','dif1_dif'],'IF Björklöven':['IFB','bjorkloven.com','ifb1_ifb']};
 const sources={shl:['SHL','shl.se'],hockeynews:['HockeyNews','hockeynews.se'],hockeysverige:['Hockeysverige','hockeysverige.se'],bladet:['Hockeybladet','hockeybladet.nu'],resultat:['Hockeyresultat','hockeyresultat.se'],vf:['Värmlands Folkblad','vf.se'],nwt:['NWT','nwt.se'],svt:['SVT Sport','svt.se'],radio:['Sveriges Radio','sverigesradio.se'],sportbladet:['Sportbladet','aftonbladet.se']};
 const sweBeta=env=>env.BETA_SWEHOCKEY==='true'||env.PLAY_SPORT_DATA_APPROVED==='true';
@@ -123,10 +123,10 @@ async function collectNews(team,fresh=false,onProgress=()=>{},scope='team',q='',
  const out={results,errors:[],pending:0,total:1,linksOnly:[],updatedAt:d.updatedAt,activeSources:d.activeSources||[],rssSources:d.rssSources||[],discovery:d.discovery};onProgress(out);return out;
 }
 function selectNews(items){return items.filter(a=>a.url&&a.title)}
-function playArticleCard(p,a){let c=card(p);E('small',a.source+' · '+(a.dateType==='indexed'?'Indexerad ':'')+articleDate(a),c);let b=btn(c,a.title,()=>read(a));b.className='article-title';let origin=a.titleOrigin==='source'?'Källrubrik · ':'';let label=a.mode==='link'?'Läs hos källan':a.mode==='source-excerpt'?'Originalutdrag från källan':a.mode==='ai-summary'?'AI-sammanfattning':a.mode==='editorial'?'Egen sammanfattning · källkontrollerad':a.mode==='ai-metadata'?'AI-notis från källrubrik':a.mode==='factual-metadata'?'Fakta från källuppgift':'';if(label)E('small',origin+label,c).className='newsKind731';let desc=a.summary||a.description||'';if(desc&&a.mode!=='link')text(c,desc);btn(c,a.mode==='link'?'Läs originalet →':'Läs nyheten →',()=>read(a)).className='tag';actions16(c,a)}
+function playArticleCard(p,a){let c=card(p);E('small',a.source+' · '+(a.dateType==='indexed'?'Indexerad ':'')+articleDate(a),c);let b=btn(c,a.title,()=>read(a));b.className='article-title';let origin=a.titleOrigin==='source'?'Källrubrik · ':'';let label=a.mode==='link'?(a.shortPreview?'Kort källutdrag':'Läs hos källan'):a.mode==='source-excerpt'?'Originalutdrag från källan':a.mode==='ai-summary'?'AI-sammanfattning':a.mode==='editorial'?'Egen sammanfattning · källkontrollerad':a.mode==='ai-metadata'?'AI-notis från källrubrik':a.mode==='factual-metadata'?'Fakta från källuppgift':'';if(label)E('small',origin+label,c).className='newsKind731';let desc=a.mode==='link'?a.shortPreview:(a.summary||a.description||'');if(desc)text(c,desc);btn(c,a.mode==='link'?'Läs originalet →':'Läs nyheten →',()=>read(a)).className='tag';actions16(c,a)}
 function readableOriginal(u){try{let x=new URL(u);return x.protocol==='https:'&&!x.port&&!x.username&&!x.password&&PLAY_READ_DOMAINS.some(d=>x.hostname===d||x.hostname.endsWith('.'+d))}catch{return false}}
 function read(a){reading=true;rev++;clear(main);window.scrollTo(0,0);btn(main,'← Tillbaka till nyheterna',()=>show('Nyheter'));let c=card(main);c.className+=' playReader';E('small',a.source+' · '+articleDate(a),c);E('h2',a.title,c);actions16(c,a);if(a.mode==='ai-metadata'||a.mode==='factual-metadata')E('small',(a.mode==='ai-metadata'?'AI-notis':'Automatisk faktanotis')+' baserad på källrubriken – inte hela artikeln.',c);else if(a.mode==='ai-summary')E('small','Egen AI-bearbetad sammanfattning av offentliga källuppgifter.',c);else if(a.mode==='editorial')E('small','Rinkrapportens egen sammanfattning',c);else if(a.mode==='source-excerpt')E('small','Originalutdrag från '+a.source+' · återges med tillstånd',c);
- if(a.mode==='link')text(c,'Artikeln finns hos '+a.source+'. Du kan öppna den här i appen om utgivaren tillåter det.');
+ if(a.mode==='link'){if(a.shortPreview){E('small','Kort källutdrag',c);text(c,a.shortPreview)}else text(c,'Artikeln finns hos '+a.source+'. Du kan öppna den här i appen om utgivaren tillåter det.');}
  else{let body=String(a.summary||a.description||''),sentences=body.split(/(?<=[.!?])\s+(?=[A-ZÅÄÖ])/);for(let n=0;n<sentences.length;n+=2)if(sentences[n])E('p',sentences.slice(n,n+2).join(' '),c)}
  if(a.mode==='fulltext'&&a.credit){for(const p of String(a.fullText||'').split(/\n+/).filter(Boolean))text(c,p);E('small',a.credit,c)}
  const sourceLink=link(c,'Öppna originalet hos '+a.source+' ↗',a.url);if(sourceLink)sourceLink.className='tag';
@@ -205,6 +205,15 @@ function telegram10(parent,team){
  showPost(0);update();let t=0,timer=setInterval(()=>{if(!panel.isConnected)return clearInterval(timer);if(document.hidden||panel.contains(document.activeElement)||readArea.querySelector('iframe'))return;if(++t%120===0)update();else if(!stopped&&rows().length>1)showPost(i+1)},8000)
 }
 `;
+const style733=String.raw`
+#nav button,.shortcuts79 .photo711{touch-action:manipulation}
+#nav button:active,.shortcuts79 .photo711:active{filter:brightness(.91)}
+#nav button.navTap733{animation:navPress733 180ms ease-out both}
+@keyframes navPress733{0%{scale:.95;filter:brightness(.93)}65%{scale:1.012}100%{scale:1;filter:none}}
+#nav button.playerNav733{flex:1.16 1 0;overflow-wrap:normal}
+@media(max-width:700px){nav#nav{grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;padding-inline:3px}nav#nav button{font-size:clamp(9px,2.25vw,12px);padding-inline:1px;min-width:0}nav#nav #watchTab{font-size:clamp(8px,2vw,11px)}nav#nav button.playerNav733{font-size:clamp(9px,2.2vw,12px)}}
+@media(prefers-reduced-motion:reduce){#nav button.navTap733{animation:none}}
+`;
 const style729=String.raw`
 .press .newsKind731{display:block;margin:4px 0 7px}.press .tag{display:inline-block;margin:4px 0 8px}
 
@@ -238,13 +247,13 @@ function replaceBlock(h,a,b,next){let start=h.indexOf(a),end=h.indexOf(b,start+a
 function requireReplace(h,a,b){if(!h.includes(a))throw Error('7.24-kompatibilitet: '+a+' saknas');return h.replace(a,b)}
 export function enhancePlay(h,dataApproved=false,oddsEnabled=false,telegramEnabled=false){
  h=h.replace(/<meta property="og:image"[^>]*>/g,'').replace(/<meta property="og:url"[^>]*>/g,'').replace('Se matcher, jämför odds och fråga om ditt favoritlag i SHL.','Nyheter och hockey för ditt favoritlag. Fristående hockeyapp.');
- h=h.replaceAll('SHL Insider','Hockeysurr').replaceAll('SHL <span','HOCKEY <span').replaceAll('Version 7.24','Version 7.32 · Play').replaceAll('https://sportality.cdn.s8y.se/team-logos/','/team/').replaceAll('/icon.png','/icon.svg');
+ h=h.replaceAll('SHL Insider','Hockeysurr').replaceAll('SHL <span','HOCKEY <span').replaceAll('Version 7.24','Version 7.33 · Play').replaceAll('https://sportality.cdn.s8y.se/team-logos/','/team/').replaceAll('/icon.png','/icon.svg');
  h=requireReplace(h,'</style><header>',` .playNote{font-size:.77rem;line-height:1.35;color:#62768b;margin:4px 0}${oddsEnabled?'.matchMiniOdds:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;box-sizing:border-box;width:calc(75% + 32px);max-width:100%;margin:4px auto 10px;padding:0;align-items:stretch}.matchMiniOdds:not([hidden]):has(>button:nth-of-type(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.matchMiniOdds>small{grid-column:1/-1;text-align:center}.matchMiniOdds>button{width:100%;min-width:0;margin:0;box-sizing:border-box}.oddsUnavailable{font-size:.68rem;opacity:.76;text-align:center;padding:3px}.miniOdds .book12{cursor:default}':'.miniOdds,.odds9{display:none!important}'}.playReader p{font-size:1.04rem;line-height:1.7;margin:12px 0}.sourceReader{display:grid;gap:8px;margin:12px 0}.sourceReader iframe{width:100%;height:75vh;min-height:320px;border:1px solid #8794a2;border-radius:8px;background:#fff}.video-card iframe{min-height:200px;min-width:200px}.playRights{padding:12px;color:inherit}</style><header>`);
  h=requireReplace(h,'<h1 aria-label="Hockeysurr">HOCKEY <span class="insiderText710"><i class="inside79" aria-hidden="true">I</i>NSIDER</span></h1>','<h1 class="wordmark730" aria-label="Hockeysurr">H<span class="puckO730" aria-hidden="true">O</span>CKEYSURR</h1>');
  h=h.replaceAll('HOCKEY <span class=\\"insiderText710\\"><i class=\\"inside79\\" aria-hidden=\\"true\\">I</i>NSIDER</span>','H<span class=\\"puckO730\\" aria-hidden=\\"true\\">O</span>CKEYSURR');
  h=requireReplace(h,"brand710.className='wordmark710'","brand710.className='wordmark710 wordmark730'");
  h=h.replaceAll('/icon.svg?v=54','/icon.svg?v=730');
- h=requireReplace(h,'<small>Version 7.32 · Play</small>','<small>Version 7.32 · Play</small><p class="playNote">Fristående hockeyapp · inte officiell</p>');
+ h=requireReplace(h,'<small>Version 7.33 · Play</small>','<small>Version 7.33 · Play</small><p class="playNote">Fristående hockeyapp · inte officiell</p>');
  // Keep the original magazine, pages, search, watch list, inbox and notifications; replace only their content adapters.
  h=requireReplace(h,"E('h2','Hockeybladet',mast)","E('h2','Rinkrapporten',mast)");
  h=replaceBlock(h,'function selectNews(items,team,q,days,scope=','function archiveTerms(', '');
@@ -305,7 +314,50 @@ export function enhancePlay(h,dataApproved=false,oddsEnabled=false,telegramEnabl
  h=requireReplace(h,"'Biljetter','Skitbraket','Outsider','Ikväll'].find","'Biljetter','Skitbraket','Outsider','Ikväll','Spelarstatistik'].find");
  h=requireReplace(h,'Statistik:stats,Media:fans','Statistik:stats,Spelarstatistik:playerStats727,Media:fans');
  h=requireReplace(h,'matchExtra79(d,g);if(g.matchId)',"if(g.matchId)matchExtra79(d,g);else if(g.sourceUrl)link(d,'Fler matchuppgifter ↗',g.sourceUrl);if(g.matchId)");
- h=requireReplace(h,'</style><header>',style729+'</style><header>');
+ // 7.33: internal forum views get their own browser-history entries.
+ h=requireReplace(h,"window.addEventListener('popstate',()=>show(route22()))",`let forumHistory733=null;
+window.addEventListener('popstate',()=>{
+ const route=route22(),saved=history.state?.forum733;
+ if(route==='Forum'&&page==='Forum'&&saved&&forumHistory733?.url===location.pathname+location.search+location.hash){forumHistory733.restore(saved);return}
+ show(route)
+})`);
+ h=requireReplace(h,"function nav22(t){","function nav22(t){if(page==='Forum')forumHistory733?.save();");
+ h=requireReplace(h,"function show(p){document.body", "function show(p){forumHistory733=null;document.body");
+ h=requireReplace(h,"['Hem','Nyheter','Laget','Statistik','Media','Forum','Bevakningar'].forEach(t=>{let b=btn($('nav'),t,()=>nav22(t),p===t);",`['Hem','Nyheter','Laget','Spelarstatistik','Statistik','Media','Forum','Bevakningar'].forEach(t=>{
+ let b=btn($('nav'),t,()=>{nav22(t);const active=$('nav').querySelector('.active');active?.classList.add('navTap733');active?.addEventListener('animationend',()=>active.classList.remove('navTap733'),{once:true})},p===t);
+ if(t==='Spelarstatistik'){b.classList.add('playerNav733');b.textContent='Spelar';E('wbr','',b);b.append('statistik');b.ariaLabel=t}
+ if(t==='Bevakningar'){b.textContent='Bevak';E('wbr','',b);b.append('ningar');b.ariaLabel=t}
+ if(p===t)b.setAttribute('aria-current','page');`);
+ h=requireReplace(h,"function openTicketForum711(){","function openTicketForum711(){if(page==='Forum')forumHistory733?.save();");
+ h=requireReplace(h,"deep?(history.state?.fromForum?history.back():nav22('Forum')):home25()", "deep?(history.state?.fromForum?history.back():nav22('Forum')):history.state?.forum733?.fromForum?history.back():home25()");
+ h=requireReplace(h,"if(!deep&&scope.includes('|')&&!roots.has(scope))scope=''", "if(!deep&&scope.includes('|')&&!roots.has(scope)&&!loading)scope=''");
+ h=requireReplace(h,"if(!deep&&scope.includes('|')&&!roots.get(scope)?.isGroup)", "if(!deep&&scope.includes('|')&&roots.has(scope)&&!roots.get(scope)?.isGroup)");
+ h=requireReplace(h,"if(!all.length){index();draw()}","if(!all.length&&!restoreScroll733){index();draw()}");
+ h=requireReplace(h,"  index();draw()\n  if(failed.size)notice.textContent=", "  index();draw();restorePosition733()\n  if(failed.size)notice.textContent=");
+ h=requireReplace(h," function go(next,overview=false){\n  if(!deep&&ticketForumRoute711()&&next!=='Biljetter')history.replaceState(null,'','/#forum');",` let restoreScroll733=null;
+ function view733(){return {board,section:section25,scope,mode,threads,limit,sort:sort.value,search:search.value,scroll:window.scrollY,fromForum:!!history.state?.forum733?.fromForum}}
+ function save733(){if(!top.isConnected)return;history.replaceState({...history.state,forum733:view733()},'')}
+ function restorePosition733(){if(restoreScroll733===null)return;const y=restoreScroll733;restoreScroll733=null;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(top.isConnected)window.scrollTo(0,y)}))}
+ function restore733(v,waiting=false){
+  if(!v||typeof v.scope!=='string')return;
+  board=!!v.board;section25=topics25.includes(v.section)||v.section==='Grupper'?v.section:'';scope=v.scope;mode=v.mode||'Senaste';threads=v.threads!==false;limit=Math.max(30,Math.min(500,Number(v.limit)||30));sort.value=v.sort||'standard';search.value=String(v.search||'');expand(false);prefs.open=false;restoreScroll733=Math.max(0,Number(v.scroll)||0);
+  if(!waiting){index();draw();restorePosition733()}
+ }
+ function go(next,overview=false){
+  const before=view733(),oldUrl=location.pathname+location.search+location.hash;
+  save733();
+  const nextUrl=!deep&&ticketForumRoute711()&&next!=='Biljetter'?'/#forum':oldUrl;`);
+ h=requireReplace(h,"expand(false);prefs.open=false;scope=next;mode=styles[scope]?.mode||'Senaste';sort.value='standard';search.value='';index();reset();top.scrollIntoView({block:'start'})}",`expand(false);prefs.open=false;scope=next;mode=styles[scope]?.mode||'Senaste';sort.value='standard';search.value='';index();reset();top.scrollIntoView({block:'start'});
+  const after={...view733(),scroll:0,fromForum:true};
+  if(before.scope!==after.scope||before.board!==after.board||before.section!==after.section||oldUrl!==nextUrl){history.pushState({forum733:after},'',nextUrl);forumHistory733.url=nextUrl}
+  else save733()
+ }`);
+ h=requireReplace(h," refresh();refreshView=()=>{if(!document.querySelector('.write18')",` const initial733=history.state?.forum733;
+ if(initial733){restore733(initial733,true)}else save733();
+ forumHistory733={url:location.pathname+location.search+location.hash,save:save733,restore:restore733};
+ refresh();refreshView=()=>{if(!document.querySelector('.write18')`);
+ // Shortcut taps retain their existing press-and-release animation; bottom tabs now animate too.
+ h=requireReplace(h,'</style><header>',style729+style733+'</style><header>');
  return h;
 }
 const paused=new Set(['/api/odds','/api/ai-search','/api/digest','/api/news','/api/search','/api/club-archive','/api/instagram','/api/facebook','/api/telegram','/api/supporters']);
