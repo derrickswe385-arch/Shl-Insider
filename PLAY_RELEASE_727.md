@@ -6,3 +6,5 @@
 - Hockeymagasinet starts with league-wide news, retains team filtering and article source links, separates generic directory links, scans public RSS and GDELT metadata, and requests independently worded AI summaries of short public excerpts. No entire article downloads or paywall access; no raw source excerpts are stored. Seven independently written, sourced editorial summaries provide a starter selection. Automatic RSS coverage and AI output depend on actual feed and model availability.
 - SportStatsAPI integration remains optional and disabled by lack of a secret; no subscription, account or payment has been arranged. 
 - Android project version incremented. The web deployment is a test preview; the Android upload key, signing, production publication and Play review are separate steps. No rights claim has been made.
+
+- Hotfix: the old Llama 3.1 model was retired on 30 May 2026; switched the digest and interactive answer to the currently supported Gemma 4 26B A4B model, with the same 12-per-hour automatic cap and explicit output validation. Existing unprocessed links get a new attempt.
