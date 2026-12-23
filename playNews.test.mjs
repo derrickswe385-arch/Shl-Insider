@@ -117,3 +117,10 @@ test('7.36 target discovery fails closed, keeps successful RSS when index is una
  const d=await search.search('Örebro HK','injury');assert.equal(d.items.length,0);assert.ok(d.checked.includes('HockeyNews · Örebro HK'));assert.ok(d.unavailable.some(x=>x.startsWith('GDELT')));assert.equal(called,3);
  await assert.rejects(search.search('not a club','injury'));assert.equal(called,3);
 });
+test('7.36.1 request-time publisher fetch is called as a standalone function, not with a Durable Object receiver',async()=>{
+ const {TargetHockeySearch736}=await import('./playNews.js');const now=Date.now();let called=0;
+ const storage={get:async()=>({date:new Date(now).toISOString().slice(0,10),count:24,last:now}),put:async()=>{}};
+ async function runtimeFetch(url){assert.equal(this,undefined);called++;return new Response('<rss><channel></channel></rss>')}
+ const s=new TargetHockeySearch736(storage,{PLAY_PUBLISHER_RSS:'true'},runtimeFetch,()=>now);
+ const d=await s.search('Örebro HK','injury');assert.equal(called,3);assert.equal(d.checked.length,3);assert.equal(d.issues[0].reason,'cooldown');
+});

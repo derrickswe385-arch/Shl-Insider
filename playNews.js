@@ -187,13 +187,13 @@ async function boundedFeed736(r){
 // Only predefined hockey terms leave the Worker; never send users' chat/history.
 // No new model calls, credentials, metered odds calls or article-body downloads.
 export class TargetHockeySearch736{
- constructor(storage,env,fetcher=fetch,clock=Date.now){this.storage=storage;this.env=env;this.fetcher=fetcher;this.clock=clock;this.memo=new Map();this.inflight=new Map();this.indexGate=Promise.resolve()}
+ constructor(storage,env,fetcher=fetch,clock=Date.now){this.storage=storage;this.env=env;this.fetcher=(...args)=>fetcher(...args);this.clock=clock;this.memo=new Map();this.inflight=new Map();this.indexGate=Promise.resolve()}
  async cached(key,load,ttl=2*3600000){
   const now=this.clock(),prev=this.memo.get(key);if(prev&&now<prev.until)return prev.value;
   if(this.inflight.has(key))return this.inflight.get(key);
   // Cache public excerpts only in this short-lived in-memory cache.
   for(const [k,v] of this.memo)if(v.until<=now)this.memo.delete(k);
-  let p=(async()=>{let value;try{value=await load()}catch{value={ok:false,items:[]}};this.memo.set(key,{until:this.clock()+(value.ok?ttl:20*60000),value});return value})().finally(()=>this.inflight.delete(key));
+  let p=(async()=>{let value;try{value=await load()}catch(e){value={ok:false,items:[],reason:/illegal invocation/i.test(String(e?.message||e))?'fetch-binding':/timeout|abort/i.test(String(e?.message||e))?'timeout':'unavailable'}};this.memo.set(key,{until:this.clock()+(value.ok?ttl:20*60000),value});return value})().finally(()=>this.inflight.delete(key));
   this.inflight.set(key,p);return p
  }
  async takeIndex(){
@@ -223,19 +223,19 @@ export class TargetHockeySearch736{
   if(!validTarget736(team,topic))throw Error('Ogiltig sökning');
   const feeds=[...targetTeamFeeds736.filter(f=>f.team===team),...rssSources.filter(f=>f.club?f.name===team:!f.international&&(['HockeyNews RSS','Hockeysverige RSS','SVT Sport RSS','SHL RSS','Sportbladet RSS'].includes(f.id)||(team==='Färjestad BK'&&['VF RSS','NWT RSS'].includes(f.id))))].filter(f=>this.env[f.enabled]==='true');
   const results=await Promise.all([this.readIndex(team,topic),...feeds.map(f=>this.readFeed(f))]);
-  const checked=[],unavailable=[],rows=new Map();
+  const checked=[],unavailable=[],issues=[],rows=new Map();
   let now=this.clock(),min=now-(topic==='injury'?35:45)*day;
   for(let i=0;i<results.length;i++){const r=results[i],feed=feeds[i-1],label=feed?.id||'GDELT (riktad nyhetssökning)';
-   (r.ok?checked:unavailable).push(label);
+   (r.ok?checked:unavailable).push(label);if(!r.ok)issues.push({source:label,reason:r.limited?'cooldown':r.reason||'unavailable'});
    for(const m of r.items||[]){if(Date.parse(m.date)<min)continue;const row=discoveryRow736(m,team,topic,feed);if(!row)continue;
     const prev=rows.get(row.url);if(!prev||row.searchContext.length>prev.searchContext.length||row.dateType==='published'&&prev.dateType!=='published')rows.set(row.url,row)
    }
   }
-  return {version:736,team,topic,checked,unavailable,checkedAt:new Date(now).toISOString(),items:[...rows.values()].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,50)}
+  return {version:736,team,topic,checked,unavailable,issues,checkedAt:new Date(now).toISOString(),items:[...rows.values()].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,50)}
  }
 }
 export async function targetedNews736(env,team,topic){
- const empty={version:736,team,topic,items:[],checked:[],unavailable:['Riktad sökning'],checkedAt:null};
+ const empty={version:736,team,topic,items:[],checked:[],unavailable:['Riktad sökning'],issues:[{source:'Riktad sökning',reason:'internal'}],checkedAt:null};
  if(!validTarget736(team,topic))return empty;
  try{const id=env.PLAY_NEWS.idFromName('chat-discovery736'),s=env.PLAY_NEWS.get(id),r=await s.fetch('https://news.internal/chat-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team,topic})});
   if(r.ok){let d=await r.json();if(d.version===736&&d.team===team&&d.topic===topic&&Array.isArray(d.items)&&Array.isArray(d.checked))return d}
