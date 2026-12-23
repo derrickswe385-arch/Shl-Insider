@@ -1,6 +1,9 @@
-name: Android – manuellt testbygge
+name: Hockey Insider Play – kandidatbygge
 on:
   workflow_dispatch:
+  push:
+    branches: ['release/hockey-insider-play']
+    paths: ['.github/workflows/android-test.yml']
 permissions:
   contents: read
 jobs:
@@ -9,6 +12,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test release and original regression suite
+        run: npm test
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,7 +37,7 @@ jobs:
       - name: Save internal test artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: shl-insider-android-test
+          name: hockey-insider-play-7.25-unsigned
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab
