@@ -72,7 +72,7 @@ test('Provider error classified without publishing raw exception details',async(
 });
 test('A distinct public RSS fragment is present immediately, with a strict length bound; AI and longer licensed excerpts still take precedence',async()=>{
  const d=await makeDigest(permittedFeed,null,{},now);
- assert.equal(d.mode,'link');assert.ok(d.shortPreview);assert.ok(d.shortPreview.length<=56);assert.ok(d.shortPreview.split(/\s+/).length<=7);assert.equal(d.summary,'');assert.ok(testDescription.startsWith(d.shortPreview.replace(/…$/,'')));assert.ok(!JSON.stringify(d).includes(testDescription));
+ assert.equal(d.mode,'link');assert.ok(d.shortPreview);assert.ok(d.shortPreview.split(/\s+/).length>=9);assert.ok(d.shortPreview.length<=106);assert.ok(d.shortPreview.split(/\s+/).length<=15);assert.equal(d.summary,'');assert.ok(testDescription.startsWith(d.shortPreview.replace(/…$/,'')));assert.ok(!JSON.stringify(d).includes(testDescription));
  for(const m of [{...permittedFeed,discovery:'GDELT'},{...permittedFeed,excerpt:permittedFeed.headline},{...permittedFeed,excerpt:'Läs mer om artikeln på vår webbplats här.'},{...permittedFeed,dateType:'indexed'}])assert.equal((await makeDigest(m,null,{},now)).shortPreview,undefined);
  const rich=await makeDigest(permittedFeed,{run:async()=>({response:'Färjestad arbetar med förhandlingar om spelaravtalen.'})},{},now);assert.equal(rich.mode,'ai-summary');assert.equal(rich.shortPreview,undefined)
 });

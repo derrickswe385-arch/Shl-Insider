@@ -66,7 +66,7 @@ function decodeOutput(res){
  if(/^[\[\{]|^<|^\*\*/.test(body))return null;
  return {summary:body.replace(/^(?:SAMMANFATTNING|TEXT|NOTIS):\s*/i,'')};
 }
-// A very short teaser fragment, not a copied ingress. Only publisher-supplied
+// A bounded teaser fragment, not a complete ingress. Only publisher-supplied
 // public feed metadata; longer verbatim previews still require an explicit grant.
 export function shortSourcePreview(m){
  const feed=rssSources.find(f=>f.id===m.discovery&&f.name===m.source);
@@ -74,7 +74,7 @@ export function shortSourcePreview(m){
  try{const u=new URL(m.url);if(u.hostname!==feed.domain&&!u.hostname.endsWith('.'+feed.domain))return ''}catch{return ''}
  const source=plain(m.excerpt),h=words(m.headline),parts=source.split(/\s+/);
  if(parts.length<5||/^(?:läs mer|läs hela|klicka här|se filmen|artikelns innehåll|annons|logga in|prenumerera|copyright)/i.test(source))return '';
- let prefix=[];for(const w of parts.slice(0,7)){if([...prefix.concat(w).join(' ')].length>55)break;prefix.push(w);if(/[.!?]$/.test(w))break}
+ let prefix=[];for(const w of parts.slice(0,Math.min(15,parts.length-1))){if([...prefix.concat(w).join(' ')].length>105)break;prefix.push(w);if(prefix.length>=9&&/[.!?]$/.test(w))break}
  let excerpt=prefix.join(' ').replace(/[,;:–-]+$/,'').trim(),w=words(excerpt);
  if(w.length<4||w.every(x=>h.includes(x))||!w.some(x=>x.length>=4&&!h.includes(x)))return '';
  return excerpt+(prefix.length<parts.length&&!/[.!?…]$/.test(excerpt)?'…':'');
@@ -190,18 +190,18 @@ export class PlayNewsDigest{
  if(path==='/odds/read'&&req.method==='GET'&&this.env.BETA_ODDS_DISPLAY==='true'){if(!this.oddsPending)this.oddsPending=sharedOddsSnapshot(this.storage,originalOddsFetcher(this.env)).finally(()=>{this.oddsPending=null});return Response.json(await this.oddsPending)}
  if(path==='/sport/refresh'&&req.method==='POST'){if(!this.sportPending)this.sportPending=refreshSportSnapshot(this.storage,this.env).finally(()=>{this.sportPending=null});await this.sportPending;return Response.json({ok:true})}
  if(/^\/sport\/(games|table)$/.test(path)&&req.method==='GET'){let d=await readSportSnapshot(this.storage,path.split('/').pop());return Response.json(d||{error:'Matchdata väntar på anslutning.'},{status:d?200:503})}
- if(path==='/read'&&req.method==='GET'){let d=await this.storage.get('digest');if((!d?.items?.length||d.feedVersion!=='733')&&this.env.PLAY_SHL_RSS==='true'){if(!this.pending)this.pending=this.refresh(true).finally(()=>{this.pending=null});try{await this.pending}catch{}d=await this.storage.get('digest')}return Response.json(d||{items:[],updatedAt:null})}
+ if(path==='/read'&&req.method==='GET'){let d=await this.storage.get('digest');if((!d?.items?.length||d.feedVersion!=='734')&&this.env.PLAY_SHL_RSS==='true'){if(!this.pending)this.pending=this.refresh(true).finally(()=>{this.pending=null});try{await this.pending}catch{}d=await this.storage.get('digest')}return Response.json(d||{items:[],updatedAt:null})}
  if(path!=='/refresh'||req.method!=='POST')return new Response('Not found',{status:404});
  if(!this.pending){this.pending=this.refresh().finally(()=>{this.pending=null})}
  try{await this.pending;return Response.json({ok:true})}catch{return Response.json({ok:false},{status:503})}
  }
- async refresh(migrationOnly=false){const old=await this.storage.get('digest')||{items:[],updatedAt:null};const now=Date.now(),attempt=Number(await this.storage.get('newsAttempt728')||0),migration=old.feedVersion!=='733';
+ async refresh(migrationOnly=false){const old=await this.storage.get('digest')||{items:[],updatedAt:null};const now=Date.now(),attempt=Number(await this.storage.get('newsAttempt728')||0),migration=old.feedVersion!=='734';
  if(migrationOnly&&!migration)return;
- if(migrationOnly){let last=Number(await this.storage.get('headlinesMigration733')||0);if(now-last<15*60000)return;await this.storage.put('headlinesMigration733',now)}
+ if(migrationOnly){let last=Number(await this.storage.get('headlinesMigration734')||0);if(now-last<15*60000)return;await this.storage.put('headlinesMigration734',now)}
  else{if(now-attempt<60*60000)return;await this.storage.put('newsAttempt728',now)}
  let budget=migrationOnly?0:12;
  if(migrationOnly&&this.env.AI?.run){if(now-attempt>=3600000){budget=12;await this.storage.put('newsAttempt728',now)}}
- const items=await collectDigest(old.items,this.env,fetch,now,budget);await this.storage.put('digest',{items,updatedAt:new Date(now).toISOString(),feedVersion:'733'})}
+ const items=await collectDigest(old.items,this.env,fetch,now,budget);await this.storage.put('digest',{items,updatedAt:new Date(now).toISOString(),feedVersion:'734'})}
 }
 function stub(env){return env.PLAY_NEWS?.get(env.PLAY_NEWS.idFromName('global-news'))}
 export async function latestDigest(env){try{let s=stub(env);if(s){const r=await s.fetch('https://news.internal/read');if(r.ok){let d=await r.json();return {...d,items:(d.items||[]).map(a=>{let {excerptGrantRef,...row}=redactExpired(a,env);return row})}}}}catch{}return {items:[],updatedAt:null}}
