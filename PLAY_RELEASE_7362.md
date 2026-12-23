@@ -1,0 +1,5 @@
+# Hockeysurr 7.36.2 – rolling injury and roster discovery
+- Extra publisher RSS discovery now works on the deployed Worker. Exclude clearly different-team injury headlines, and distinguish dated absence from a current confirmed injury.
+- Dedicated 14 team RSS feeds are collected once per day by the existing scheduled event, with a rolling bounded internal history (up to 45 days, 120 items/feed, max 20 words/150 characters of description per item). Fresh metadata is used during request-time search; failed feeds fall back to retained dated metadata, never longer original articles. No extra AI or odds quota.
+- Seed only the AI's dated injury history with the verified 21 and 25 November Örebro reports about Filip Berglund and William Wikman, plus the 19 December official SHL lineup naming both players. This establishes context and subsequent availability, not a claim of current injury or fitness. Existing 35-day injury filter ages out these entries automatically.
+- Rinkrapporten, media, matchcenter, forum, navigation and existing pages are unchanged.

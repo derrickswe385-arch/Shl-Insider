@@ -124,3 +124,17 @@ test('7.36.1 request-time publisher fetch is called as a standalone function, no
  const s=new TargetHockeySearch736(storage,{PLAY_PUBLISHER_RSS:'true'},runtimeFetch,()=>now);
  const d=await s.search('Örebro HK','injury');assert.equal(called,3);assert.equal(d.checked.length,3);assert.equal(d.issues[0].reason,'cooldown');
 });
+test('7.36.2 daily collection builds a bounded rolling history, then finds older injuries when the current feed no longer contains them',async()=>{
+ const {TargetHockeySearch736}=await import('./playNews.js');let now=Date.now(),first=true,calls=0;const stored=new Map();
+ const storage={get:async k=>stored.get(k),put:async(k,v)=>stored.set(k,v)};
+ const search=new TargetHockeySearch736(storage,{PLAY_PUBLISHER_RSS:'true'},async url=>{
+  calls++;if(url.includes('gdelt'))return Response.json({articles:[]});
+  const xml='<rss><channel>'+(first&&url.includes('/orebro-hockey/')?'<item><title>Örebro Hockey lämnar besked</title><link>https://hockeynews.se/nyheter/test-historik</link><pubDate>'+new Date(now).toUTCString()+'</pubDate><description>Testspelaren är skadad. Klubbens tränare meddelar läget före nästa match. Detta är extra metadata från källan.</description></item>':'')+'</channel></rss>';
+  return new Response(xml);
+ },()=>now);
+ await search.collectDaily();assert.equal(calls,14);await search.collectDaily();assert.equal(calls,14);
+ const archive=stored.get('targetHistory736:HockeyNews · Örebro HK');assert.equal(archive.length,1);assert.match(archive[0].excerpt,/skadad/);assert.ok(archive[0].excerpt.length<=150);assert.ok(archive[0].excerpt.split(/\s+/).length<=20);
+ first=false;now+=2*86400000;
+ const found=await search.search('Örebro HK','injury');assert.equal(found.items.length,1);assert.equal(found.items[0].url,archive[0].url);assert.match(found.items[0].searchContext,/skadad/);
+ now+=50*86400000;assert.equal((await search.search('Örebro HK','injury')).items.length,0);
+});

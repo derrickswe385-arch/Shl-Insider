@@ -203,13 +203,51 @@ export class TargetHockeySearch736{
    await this.storage.put('targetIndexBudget736',{date,count:b.count+1,last:now});return true
   });this.indexGate=next.catch(()=>{});return next
  }
+ // The transient search can read the publisher's full public RSS description;
+ // the rolling history retains only a small, topic-adjacent metadata fragment.
+ async readHistory(feed){
+  if(!feed.team)return [];
+  try{const saved=await this.storage.get('targetHistory736:'+feed.id),min=this.clock()-45*day;
+   return (Array.isArray(saved)?saved:[]).filter(m=>Date.parse(m.date)>=min).slice(0,120)
+  }catch{return []}
+ }
+ async remember(feed,fresh,old){
+  if(!feed.team)return;
+  const min=this.clock()-45*day,map=new Map(old.filter(m=>Date.parse(m.date)>=min).map(m=>[m.url,m]));
+  for(const m of fresh){
+   if(Date.parse(m.date)<min)continue;
+   const excerpt=plain(m.excerpt),hit=targetTopics736.injury.pattern.exec(excerpt)||targetTopics736.transfer.pattern.exec(excerpt)||targetTopics736.squad.pattern.exec(excerpt);
+   // Keep at most twenty words, centered near the relevant topic, not a full ingress.
+   const before=hit?excerpt.slice(0,hit.index).split(/\s+/).filter(Boolean).slice(-5).join(' '):'';
+   const after=hit?excerpt.slice(hit.index).split(/\s+/).slice(0,15).join(' '):excerpt.split(/\s+/).slice(0,15).join(' ');
+   const snippet=(before+' '+after).trim(),fragment=snippet.length>150?snippet.slice(0,150).replace(/\s+\S*$/,''):snippet;
+   const saved={...m,excerpt:fragment};
+   if(!map.has(m.url)||fragment.length>map.get(m.url).excerpt.length)map.set(m.url,saved)
+  }
+  try{await this.storage.put('targetHistory736:'+feed.id,[...map.values()].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,120))}catch{}
+ }
  async readFeed(feed){
   return this.cached('rss:'+feed.id,async()=>{
-   let r=await this.fetcher(feed.url,{headers:{Accept:'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(7000)});
-   if(r.url){const u=new URL(r.url);if(u.protocol!=='https:'||u.hostname!==feed.domain&&!u.hostname.endsWith('.'+feed.domain))throw Error('Oväntad källa')}
-   const raw=await boundedFeed736(r);if(!/<rss[\s>]/i.test(raw))throw Error('Ogiltigt RSS-flöde');
-   return {ok:true,items:rssMetadata(raw,feed,this.clock()).slice(0,100)}
+   let old=await this.readHistory(feed);
+   try{
+    let r=await this.fetcher(feed.url,{headers:{Accept:'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(7000)});
+    if(r.url){const u=new URL(r.url);if(u.protocol!=='https:'||u.hostname!==feed.domain&&!u.hostname.endsWith('.'+feed.domain))throw Error('Oväntad källa')}
+    const raw=await boundedFeed736(r);if(!/<rss[\s>]/i.test(raw))throw Error('Ogiltigt RSS-flöde');
+    const fresh=rssMetadata(raw,feed,this.clock()).slice(0,100);
+    await this.remember(feed,fresh,old);
+    const seen=new Set(fresh.map(m=>m.url));return {ok:true,items:[...fresh,...old.filter(m=>!seen.has(m.url))]}
+   }catch(e){if(feed.team)await this.remember(feed,[],old);return {ok:false,items:old,reason:/illegal invocation/i.test(String(e?.message||e))?'fetch-binding':/timeout|abort/i.test(String(e?.message||e))?'timeout':'unavailable'}}
   })
+ }
+ async collectDaily(){
+  if(this.env.PLAY_PUBLISHER_RSS!=='true')return;
+  if(this.dailyPending)return this.dailyPending;
+  this.dailyPending=(async()=>{const now=this.clock(),last=await this.storage.get('targetDaily736');
+   if(Number(last||0)&&now-last<day)return;
+   await this.storage.put('targetDaily736',now);
+   for(let i=0;i<targetTeamFeeds736.length;i+=4)await Promise.all(targetTeamFeeds736.slice(i,i+4).map(f=>this.readFeed(f)))
+  })().finally(()=>{this.dailyPending=null});
+  return this.dailyPending
  }
  async readIndex(team,topic){
   return this.cached('gdelt:'+team+':'+topic,async()=>{
@@ -240,6 +278,10 @@ export async function targetedNews736(env,team,topic){
  try{const id=env.PLAY_NEWS.idFromName('chat-discovery736'),s=env.PLAY_NEWS.get(id),r=await s.fetch('https://news.internal/chat-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team,topic})});
   if(r.ok){let d=await r.json();if(d.version===736&&d.team===team&&d.topic===topic&&Array.isArray(d.items)&&Array.isArray(d.checked))return d}
  }catch{}return empty
+}
+export async function collectTargetDaily736(env){
+ if(env.PLAY_PUBLISHER_RSS!=='true'||!env.PLAY_NEWS)return;
+ try{const s=env.PLAY_NEWS.get(env.PLAY_NEWS.idFromName('chat-discovery736'));await s.fetch('https://news.internal/chat-collect',{method:'POST'})}catch{}
 }
 export function shlRssMetadata(xml,now=Date.now()){return rssMetadata(xml,rssSources[0],now)}
 export async function collectDigest(previous,env={},fetcher=fetch,now=Date.now(),maxAI=12){
@@ -286,6 +328,9 @@ export class PlayNewsDigest{
  constructor(state,env){this.state=state;this.storage=state.storage;this.env=env;this.pending=null}
  async fetch(req){
  const path=new URL(req.url).pathname;
+ if(path==='/chat-collect'&&req.method==='POST'){
+  try{this.targetSearch736 ||= new TargetHockeySearch736(this.storage,this.env);await this.targetSearch736.collectDaily();return Response.json({ok:true})}catch{return Response.json({ok:false},{status:503})}
+ }
  if(path==='/chat-search'&&req.method==='POST'){
   try{const raw=await req.text();if(raw.length>200)return new Response('Bad request',{status:400});const {team,topic}=JSON.parse(raw);
    if(!validTarget736(team,topic))return new Response('Bad request',{status:400});
