@@ -29,23 +29,23 @@ export function normalizeOdds(data,now=Date.now()){
  }
  return base;
 }
-export function originalOddsFetcher(env){return env.ORIGINAL_ODDS?.fetch?((url,options)=>env.ORIGINAL_ODDS.fetch(new Request(url,options))):fetch}
+export function originalOddsFetcher(env){return env.ORIGINAL_ODDS?.fetch?((url,options)=>env.ORIGINAL_ODDS.fetch(url,{method:'GET',headers:{Accept:'application/json'}})):fetch}
 export async function sharedOddsSnapshot(storage,fetcher=fetch,now=Date.now()){
- const cached=await storage.get('betaOdds728');
- if(cached&&now-cached.checked<ODDS_INTERVAL)return cached.data;
+ const cached=await storage.get('betaOdds729');
+ if(cached&&now-cached.checked<(cached.data?.error?15*60000:ODDS_INTERVAL))return cached.data;
  const empty={configured:false,games:[],provider:'Befintlig oddskälla',informationOnly:true,updatedAt:null,region:'se'};
  // Record each attempt (including errors); shared across all users, no manual bypass.
- await storage.put('betaOdds728',{checked:now,data:cached?.data||empty});
+ await storage.put('betaOdds729',{checked:now,data:cached?.data||empty});
  let data;
  try{
   const r=await fetcher(ORIGINAL_ODDS,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(24000)});
-  if(!r.ok)throw Error('Källa otillgänglig');
-  data=normalizeOdds(await r.json(),now);
+  if(!r.ok){let v;try{v=await r.json()}catch{}data=r.status===429||v?.error&&/skyddsgräns|kvot|quota/i.test(String(v.error))?normalizeOdds({configured:true,provider:'The Odds API',error:'Oddsens skyddsgräns är nådd.'},now):{...empty,error:'Oddskällan svarar inte just nu.',sourceStatus:r.status}}
+  else data=normalizeOdds(await r.json(),now);
  }catch{data={...empty,error:'Oddskällan svarar inte just nu.'}}
  if((data.error||!data.configured)&&cached?.data?.games?.length&&now-Date.parse(cached.data.updatedAt)<4*3600000){
   data={...cached.data,games:cached.data.games.filter(g=>Date.parse(g.commence_time)>now),stale:true};
  }
- await storage.put('betaOdds728',{checked:now,data});return data;
+ await storage.put('betaOdds729',{checked:now,data});return data;
 }
 export function socialPermalink(value,domain){
  try{const u=new URL(value);if(u.protocol!=='https:'||u.port||u.username||u.password||!(u.hostname===domain||u.hostname==='www.'+domain)||u.pathname==='/')return null;if(domain==='instagram.com'&&!/^\/(p|reel|tv)\/[A-Za-z0-9_-]+\/?$/.test(u.pathname))return null;u.hash='';if(domain==='instagram.com')u.search='';return u.href}catch{return null}

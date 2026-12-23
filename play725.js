@@ -100,9 +100,9 @@ async function playOdds(env){
  // The existing global-news object has the persistent shared cache. If temporarily
  // unavailable, the edge cache plus in-isolate single-flight still respect the
  // original Worker's separate persistent daily/monthly quota.
- try{if(env.PLAY_NEWS){let id=env.PLAY_NEWS.idFromName('global-news'),r=await env.PLAY_NEWS.get(id).fetch('https://news.internal/odds/read');if(r.ok)return json(await r.json())}}catch{}
+ try{if(env.PLAY_NEWS){let id=env.PLAY_NEWS.idFromName('global-news'),r=await env.PLAY_NEWS.get(id).fetch('https://news.internal/odds/read');if(r.ok){let data=await r.json();if(data.configured||!data.error||data.quotaReached)return json(data)}}}catch{}
  if(!oddsFallbackPending)oddsFallbackPending=(async()=>{
-   const cacheKey=new Request('https://hockey-insider-play.derrickswe385.workers.dev/_internal/cache/odds');
+   const cacheKey=new Request('https://hockey-insider-play.derrickswe385.workers.dev/_internal/cache/odds729');
    const storage={async get(k){if(oddsFallbackMemory.has(k))return oddsFallbackMemory.get(k);try{const hit=await caches.default.match(cacheKey);if(hit){const d=await hit.json();oddsFallbackMemory.set(k,d);return d}}catch{}},async put(k,v){oddsFallbackMemory.set(k,v);try{await caches.default.put(cacheKey,new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json','Cache-Control':'public,max-age=7200'}}))}catch{}}};
    try{return await sharedOddsSnapshot(storage,originalOddsFetcher(env))}catch{return {...unavailable,error:'Oddsdata är tillfälligt otillgänglig.'}}
  })().finally(()=>{oddsFallbackPending=null});

@@ -7,3 +7,5 @@
 - Candidate web version incremented. Android project version incremented, but not signed or published.
 
 - Live check: original endpoint reports its configured quota protection has been reached. The restored UI does not generate substitute prices. Added a private Worker service binding to the owner's original service and a shared-cache fallback protected by the same original quota; the comparison panel reports the quota state when returned. No budget or API key modified.
+
+- Owner subsequently requested 18–20 calls/day, at most 500/month. Original production configuration was explicitly changed to 20/day and 480/month (verified in Cloudflare). Original endpoint then returned real SHL odds. Invalidate the beta's failed snapshot and use the service binding from a top-level Worker fallback if the persistent object's provider connection fails. Retry errors after 15 min; successful snapshots still cached for two hours.
