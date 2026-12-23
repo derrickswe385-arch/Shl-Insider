@@ -84,12 +84,18 @@ export async function collectDigest(previous,env={},fetcher=fetch,now=Date.now()
  const gdelt=async()=>{const r=await fetcher(u.href,{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('Nyhetsindex ej tillgängligt');const d=await r.json();if(!Array.isArray(d.articles))throw Error('Ogiltigt nyhetsindex');return d.articles.slice(0,100).map(a=>normalizeMetadata(a,now)).filter(Boolean)};
  const tasks=[gdelt()];for(const feed of rssSources.filter(f=>env[f.enabled]==='true'))tasks.push((async()=>{let r=await fetcher(feed.url,{headers:{Accept:'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('RSS otillgängligt');let raw=await r.text();if(!/<rss[\s>]/i.test(raw))throw Error('Ogiltigt RSS-flöde');return rssMetadata(raw,feed,now)})());
  const settled=await Promise.allSettled(tasks);if(settled.every(x=>x.status==='rejected'))throw Error('Nyhetskällorna svarar inte');
- const old=(Array.isArray(previous)?previous:[]).filter(x=>Date.parse(x.date)>=now-90*day),known=new Map(old.map(a=>[a.url,a])),fresh=[];
- for(const m of settled.flatMap(x=>x.value||[]).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))){if(!known.has(m.url)||known.get(m.url)?.mode==='link'&&!known.get(m.url)?.attempt728){known.set(m.url,null);fresh.push(m)}}
- // One global update per hour. Build factual link cards even when AI quota or model is unavailable;
- // only the first 12 get an automatic AI rewrite. Never retain the originals.
- const queues=new Map();for(const m of fresh.slice(0,120).sort((a,b)=>Number(b.excerpt?.length>=45)-Number(a.excerpt?.length>=45)||Date.parse(b.date)-Date.parse(a.date))){if(!queues.has(m.source))queues.set(m.source,[]);queues.get(m.source).push(m)}const fair=[];while([...queues.values()].some(q=>q.length)){for(const q of queues.values())if(q.length)fair.push(q.shift())}const newItems=[];for(let i=0;i<Math.min(12,fair.length);i+=4)newItems.push(...await Promise.all(fair.slice(i,Math.min(i+4,12)).map(m=>makeDigest(m,env.AI))));for(const m of fair.slice(12))newItems.push(await makeDigest(m,null));
- const replace=new Set(newItems.map(a=>a.url));return [...newItems.map((a,i)=>({...a,reworked:true,attempt728:i<12})),...old.filter(a=>!replace.has(a.url))].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,500)
+ const old=(Array.isArray(previous)?previous:[]).filter(x=>Date.parse(x.date)>=now-90*day),known=new Map(old.map(a=>[a.url,a])),seen=new Set(),fresh=[];
+ for(const m of settled.flatMap(x=>x.value||[]).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))){
+  if(seen.has(m.url))continue;seen.add(m.url);const prev=known.get(m.url),attempts=Number(prev?.aiAttempts731??(prev?.attempt728?1:0));
+  if(!prev||(prev.mode==='link'&&attempts<3&&(!prev.aiAttempt731||now-prev.aiAttempt731>=6*3600000)))fresh.push({...m,prior:prev,attempts});
+ }
+ // Twelve global AI jobs per hourly refresh, regardless of visitors. Prefer new
+ // sources and items with public factual excerpts; retry rejected/incomplete
+ // output only after six hours, at most three attempts in total.
+ const queues=new Map();for(const m of fresh.sort((a,b)=>a.attempts-b.attempts||Number(b.excerpt?.length>=45)-Number(a.excerpt?.length>=45)||Date.parse(b.date)-Date.parse(a.date)).slice(0,120)){if(!queues.has(m.source))queues.set(m.source,[]);queues.get(m.source).push(m)}const fair=[];while([...queues.values()].some(q=>q.length)){for(const q of queues.values())if(q.length)fair.push(q.shift())}const newItems=[];
+ for(let i=0;i<Math.min(12,fair.length);i+=4)newItems.push(...await Promise.all(fair.slice(i,Math.min(i+4,12)).map(async m=>({...await makeDigest(m,env.AI),reworked:true,attempt728:!!env.AI,aiAttempts731:m.attempts+(env.AI?.run?1:0),aiAttempt731:now}))));
+ for(const m of fair.slice(12))if(!m.prior)newItems.push({...await makeDigest(m,null),reworked:true,attempt728:false,aiAttempts731:0});
+ const replace=new Set(newItems.map(a=>a.url));return [...newItems,...old.filter(a=>!replace.has(a.url))].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,500)
 }
 export class PlayNewsDigest{
  constructor(state,env){this.state=state;this.storage=state.storage;this.env=env;this.pending=null}

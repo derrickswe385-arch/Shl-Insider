@@ -1,0 +1,3 @@
+# Hockeysurr 7.30.1 – follow-up from live beta test
+
+Luleå's selected-team index returned four relevant original article links, but zero validated own summaries. The previous UI placed these articles behind a disclosure and incorrectly implied there were no news results. Show source-only news in normal cards, clearly labeled as lacking an own summary, with the original-reader action. Never claim these are AI summaries. Preserve original filtering; no unrelated news fills the gaps. Add bounded automatic retries for link-only entries (same maximum 12 AI requests per global hourly refresh; six-hour cooldown, maximum three attempts, prioritize unprocessed entries). No additional Android build required for these web-only changes.
