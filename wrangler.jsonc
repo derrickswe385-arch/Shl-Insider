@@ -34,7 +34,8 @@
     "PLAY_LINK_SOURCES": "",
     "PLAY_SPORT_DATA_APPROVED": "false",
     "PLAY_SPORTSTATS_ENABLED": "true",
-    "PLAY_SHL_RSS": "true"
+    "PLAY_SHL_RSS": "true",
+    "PLAY_PUBLISHER_RSS": "true"
   },
   "ai": {
     "binding": "AI"
