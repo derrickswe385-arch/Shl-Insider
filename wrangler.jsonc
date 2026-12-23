@@ -36,7 +36,11 @@
     "PLAY_SPORTSTATS_ENABLED": "true",
     "PLAY_SHL_RSS": "true",
     "PLAY_PUBLISHER_RSS": "true",
-    "BETA_CLUB_LOGOS": "true"
+    "BETA_CLUB_LOGOS": "true",
+    "BETA_SWEHOCKEY": "true",
+    "PLAY_EDITORIAL_SNAPSHOT": "true",
+    "PLAY_EXTRA_RSS": "true",
+    "PLAY_CLUB_RSS": "true"
   },
   "ai": {
     "binding": "AI"
