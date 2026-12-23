@@ -52,3 +52,55 @@ test('Lansering: exakt andra pilotadress behåller första, kräver verifiering 
   const admin=await call({...env,MODERATOR_FIREBASE_UID:'second-uid'},'login',second);assert.equal((await admin.json()).moderator,true);
  }finally{globalThis.fetch=old}
 });
+
+test('Sluten beta: 40 samtidiga verifierade konton får egna sessioner utan att öppna registrering',async()=>{
+ const {handleAccount712,accountMode712,identity712}=await import('./auth712.js');
+ const project='insider-test',emails=Array.from({length:40},(_,i)=>'tester'+i+'@example.test');
+ const users=new Map(emails.map((email,i)=>['uid-'+i,{email,localId:'uid-'+i,emailVerified:true}]));
+ const byEmail=new Map([...users.values()].map(u=>[u.email,u]));
+ const env={FIREBASE_API_KEY:'fake-test-key-123456789',FIREBASE_PROJECT_ID:project,FIREBASE_PILOT_EMAIL:emails[0],FIREBASE_PILOT_EMAIL_SECOND:emails[1],FIREBASE_BETA_EMAILS:emails.slice(2).join(',\n'),FORUM:{idFromName:t=>t,get:()=>({fetch:async()=>new Response('ok')})}};
+ const old=globalThis.fetch;let calls=0,nextToken=0;
+ const tokens=new Map();
+ globalThis.fetch=async (url,options)=>{
+  calls++;await new Promise(r=>setTimeout(r,1));
+  const path=String(url).split('?')[0],body=JSON.parse(options.body);
+  if(path.endsWith(':signInWithPassword')){
+   const user=byEmail.get(body.email.toLowerCase());assert.ok(user);
+   const id=['e30',Buffer.from(JSON.stringify({aud:project,iss:'https://securetoken.google.com/'+project,sub:user.localId,exp:Math.floor(Date.now()/1000)+3600,nonce:++nextToken})).toString('base64url'),'test'].join('.');
+   tokens.set(id,user);
+   return Response.json({idToken:id,refreshToken:'fake-refresh-'+nextToken});
+  }
+  if(path.endsWith(':lookup'))return Response.json({users:[tokens.get(body.idToken)]});
+  throw Error('Oväntat testanrop');
+ };
+ const call=(cfg,body,cookie='',i=0)=>handleAccount712(new Request('https://example.test/api/account',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json',cookie,'CF-Connecting-IP':'192.0.2.'+(i+1)},body:JSON.stringify(body)}),cfg,async()=>{});
+ const login=(email,cfg=env,i=0)=>call(cfg,{action:'login',email,password:'fake-password-123'},'',i);
+ const cookieFrom=r=>r.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');
+ try{
+  assert.equal(accountMode712(env),'pilot');
+  const results=await Promise.all(emails.map((email,i)=>login(email,env,i)));
+  const sessions=await Promise.all(results.map(async (r,i)=>{
+   assert.equal(r.status,200);assert.equal((await r.json()).email,emails[i]);
+   for(const c of r.headers.getSetCookie())assert.match(c,/Secure; HttpOnly/i);
+   return cookieFrom(r);
+  }));
+  assert.equal(new Set(sessions).size,40);
+  const identities=await Promise.all(sessions.map(cookie=>identity712(new Request('https://example.test/api/forum',{headers:{cookie}}),env)));
+  assert.equal(new Set(identities.map(x=>x.key)).size,40);
+  identities.forEach((u,i)=>assert.equal(u.email,emails[i]));
+  const secondDevice=await login(emails[2]);assert.equal(secondDevice.status,200);
+  const secondCookie=cookieFrom(secondDevice);assert.notEqual(sessions[2],secondCookie);
+  assert.equal((await identity712(new Request('https://example.test',{headers:{cookie:secondCookie}}),env)).key,identities[2].key);
+  assert.equal((await call(env,{action:'forumProfile',expectedEmail:emails[3]},sessions[2])).status,409);
+  const logout=await call(env,{action:'logout'},sessions[2]);
+  assert.match(logout.headers.getSetCookie().join(';'),/Max-Age=0/);
+  assert.equal((await call(env,{action:'session'},secondCookie)).status,200);
+  const before=calls;
+  for(const cfg of [env,{...env,FIREBASE_BETA_EMAILS:emails[2]+',*'},{...env,FIREBASE_BETA_EMAILS:Array.from({length:49},(_,i)=>'extra'+i+'@example.test').join(',')}]){
+   assert.equal((await login('outsider@example.test',cfg)).status,403);
+  }
+  assert.equal((await login(emails[2],{...env,FIREBASE_BETA_EMAILS:emails[2]+',invalid'})).status,403);
+  assert.equal(calls,before);
+  assert.equal((await login(emails[0],{...env,FIREBASE_BETA_EMAILS:'invalid'})).status,200);
+ }finally{globalThis.fetch=old}
+});

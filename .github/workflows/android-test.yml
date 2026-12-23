@@ -1,15 +1,20 @@
 name: Hockey Insider Play – kandidatbygge
 on:
   workflow_dispatch:
+    inputs:
+      startup_smoke:
+        description: "Testa uppstart i Android-emulator (API 35)"
+        type: boolean
+        default: true
   push:
     branches: ['release/hockey-insider-play']
-    paths: ['.github/workflows/android-test.yml', 'android/**', 'play725.js', 'playNews.js', 'playSport.js', 'playSport.test.mjs', 'play725.test.mjs', 'playNews.test.mjs', 'package.json', 'wrangler.jsonc']
+    paths: ['.github/workflows/android-test.yml', 'android/**', 'play725.js', 'playNews.js', 'playSport.js', 'playSport.test.mjs', 'play725.test.mjs', 'playNews.test.mjs', 'package.json', 'wrangler.jsonc', 'auth712.js', 'launch-security.test.mjs']
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,12 +39,68 @@ jobs:
       - name: Build debug APK and unsigned release bundle
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug :app:bundleRelease
+      - name: Verify APK and AAB archives
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          unzip -tq "$apk"
+          unzip -tq "$aab"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > /tmp/hockey-badging.txt
+          head -15 /tmp/hockey-badging.txt
+          grep -Fq "name='se.hockeyinsider.app.dev'" /tmp/hockey-badging.txt
+          version_code=$(awk '/^ *versionCode / {print $2; exit}' android/app/build.gradle)
+          version_name=$(awk -F"'" '/^ *versionName / {print $2; exit}' android/app/build.gradle)
+          test -n "$version_code"
+          test -n "$version_name"
+          grep -Fq "versionCode='$version_code'" /tmp/hockey-badging.txt
+          echo "RELEASE_VERSION=$version_name" >> "$GITHUB_ENV"
       - name: Save internal test artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: hockey-insider-play-7.26.0-unsigned
+          name: hockeysurr-play-${{ env.RELEASE_VERSION }}-unsigned
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 7
+      - name: Android lint
+        working-directory: android
+        run: gradle --no-daemon :app:lintDebug
+      - name: Emulator startup and relaunch
+        if: (github.event_name == 'workflow_dispatch' && inputs.startup_smoke) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[android-smoke]'))
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME"
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          image="system-images;android-35;google_apis;x86_64"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "$image"
+          echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force -n hockeysmoke -k "$image"
+          "$sdk/emulator/emulator" -avd hockeysmoke -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > /tmp/hockey-emulator.log 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          timeout 160 adb wait-for-device
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          adb logcat -b crash -c
+          for i in 1 2; do
+            adb shell am force-stop se.hockeyinsider.app.dev
+            adb shell am start -W -n se.hockeyinsider.app.dev/com.google.androidbrowserhelper.trusted.LauncherActivity | tee "/tmp/hockey-start-$i.log"
+            grep -q 'Status: ok' "/tmp/hockey-start-$i.log"
+            sleep 12
+            adb shell input keyevent 4
+          done
+          adb logcat -b crash -d | tee /tmp/hockey-crash.log
+          if grep -Fq 'Process: se.hockeyinsider.app.dev,' /tmp/hockey-crash.log; then
+            echo "Hockeysurr crashed during the startup smoke test"
+            exit 1
+          fi
+          echo "Native launch and relaunch completed without a recorded Hockeysurr process crash."
+

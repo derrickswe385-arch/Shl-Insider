@@ -8,7 +8,15 @@ const public712=env=>env?.FIREBASE_PUBLIC_ACCOUNTS==='1';
 const pilotEmail712=env=>typeof env?.FIREBASE_PILOT_EMAIL==='string'?env.FIREBASE_PILOT_EMAIL.trim().toLowerCase():'';
 // The secondary address is one exact, independently configured pilot identity, not a wildcard or public registration.
 const secondPilotEmail712=env=>typeof env?.FIREBASE_PILOT_EMAIL_SECOND==='string'?env.FIREBASE_PILOT_EMAIL_SECOND.trim().toLowerCase():'';
-const allowed712=(env,email)=>public712(env)||(emailValid712(pilotEmail712(env))&&emailValid712(email)&&[pilotEmail712(env),secondPilotEmail712(env)].filter(emailValid712).includes(email.trim().toLowerCase()));
+// Additional closed-beta addresses are explicit identities only. A malformed or
+// oversized list fails closed without affecting the two existing pilot accounts.
+function betaEmails712(env){
+ const raw=env?.FIREBASE_BETA_EMAILS;
+ if(typeof raw!=='string'||!raw.trim()||raw.length>13000)return [];
+ const emails=[...new Set(raw.split(/[,\r\n]+/).map(x=>x.trim().toLowerCase()).filter(Boolean))];
+ return emails.length<=48&&emails.every(x=>emailValid712(x)&&!/[*;,]/.test(x))?emails:[];
+}
+const allowed712=(env,email)=>public712(env)||(emailValid712(pilotEmail712(env))&&emailValid712(email)&&[pilotEmail712(env),secondPilotEmail712(env),...betaEmails712(env)].filter(emailValid712).includes(email.trim().toLowerCase()));
 export function accountConfigured712(env){return !!(env?.FORUM&&typeof env.FIREBASE_API_KEY==='string'&&env.FIREBASE_API_KEY.length>15&&typeof env.FIREBASE_PROJECT_ID==='string'&&/^[a-z0-9][a-z0-9-]{3,63}$/.test(env.FIREBASE_PROJECT_ID)&&(public712(env)||emailValid712(pilotEmail712(env))))}
 export function accountMode712(env){return accountConfigured712(env)?public712(env)?'public':'pilot':'disabled'}
 function cookies712(req){const values={};for(const part of (req.headers.get('cookie')||'').split(';')){const [key,...v]=part.trim().split('=');if(key===ID||key===REF)try{values[key]=decodeURIComponent(v.join('='))}catch{}}return values}
