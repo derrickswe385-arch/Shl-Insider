@@ -1,6 +1,6 @@
 {
   "name": "shl-insider",
-  "main": "worker.js",
+  "main": "stability724.js",
   "compatibility_date": "2026-12-20",
   "workers_dev": true,
   "keep_vars": true,

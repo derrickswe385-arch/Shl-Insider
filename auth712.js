@@ -42,17 +42,17 @@ export async function identity712(req,env){
 // An administrator is identified by the immutable Firebase UID, never by a client field or email.
 export function isModerator723(env,user){return user?.state==='account'&&typeof env?.MODERATOR_FIREBASE_UID==='string'&&env.MODERATOR_FIREBASE_UID.length>0&&env.MODERATOR_FIREBASE_UID===user.uid}
 export async function accountHash712(s){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).join('-')}
-async function rate(env,req,email){
+async function rate(env,req,email,mailAction=false){
  const window=Math.floor(Date.now()/600000),ip=req.headers.get('CF-Connecting-IP')||'unknown';
  const [ipKey,mailKey]=await Promise.all([accountHash712('auth712ip:'+window+':'+ip),accountHash712('auth712mail:'+window+':'+email.toLowerCase())]);
  const stub=env.FORUM.get(env.FORUM.idFromName('Grupper'));
- const r=await stub.fetch('https://forum.internal/',{method:'POST',body:JSON.stringify({team:'Grupper',who:'',bucket:'',payload:{action:'rate712',ipKey,mailKey}})});
+ const r=await stub.fetch('https://forum.internal/',{method:'POST',body:JSON.stringify({team:'Grupper',who:'',bucket:'',payload:{action:'rate712',ipKey,mailKey,mailAction}})});
  if(!r.ok)throw new AuthError('RATE',r.status===429?429:503)
 }
 const authFailure=e=>{
  if(e.status===429||['TOO_MANY_ATTEMPTS_TRY_LATER','QUOTA_EXCEEDED'].includes(e.code))return response({error:'För många försök. Vänta en stund.'},429);
  if(e.status===503)return response({error:'Inloggningstjänsten är tillfälligt otillgänglig. Försök igen.'},503);
- if(['EMAIL_EXISTS','INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND','USER_DISABLED','INVALID_EMAIL'].includes(e.code))return response({error:'Kunde inte fortsätta. Kontrollera e-post och lösenord, eller återställ lösenordet.'},400);
+ if(['EMAIL_EXISTS','INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND','USER_DISABLED','INVALID_EMAIL'].includes(e.code))return response({error:'Kunde inte fortsätta. Kontrollera e-post och lösenord. Om du redan skapat ett konto: logga in, återställ lösenordet eller välj Skicka verifieringsmejl igen.'},400);
  return response({error:'Kontot kunde inte uppdateras. Försök igen.'},400);
 };
 export async function handleAccount712(req,env,purge){
@@ -116,7 +116,7 @@ export async function handleAccount712(req,env,purge){
    if(p.action==='reset')return response(accountState(false,{message:'Om ett konto är registrerat skickas ett mejl med instruktioner.'}));
    return response({error:'Konton testas just nu och är inte öppna för allmänheten.'},403)
   }
-  await rate(env,req,email);
+  await rate(env,req,email,['signup','resend','reset'].includes(p.action));
   if(p.action==='reset'){
    try{await provider(env,'sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.status===503||e.status===429||!['EMAIL_NOT_FOUND','USER_DISABLED','INVALID_EMAIL'].includes(e.code))throw e}
    return response(accountState(false,{message:'Om ett konto är registrerat skickas ett mejl med instruktioner.'}))
@@ -127,7 +127,8 @@ export async function handleAccount712(req,env,purge){
    catch(e){
     // Registration may already have succeeded. Do not make the user register again.
     if(p.action==='signup')return response(accountState(false,{verificationPending:true,message:'Kontot skapades, men verifieringsmejlet kunde inte skickas just nu. Välj Skicka verifieringsmejl igen.'}));
-    throw e
+    if(e.status===429)throw e;
+    return response({error:'Verifieringsmejlet kunde inte skickas just nu. Kontot finns kvar. Försök igen om en stund.'},503);
    }
    return response(accountState(false,{verificationPending:true,message:'Kontrollera din e-post och bekräfta adressen. Titta även i skräpposten. Logga sedan in.'}))
   }
