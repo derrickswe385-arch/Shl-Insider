@@ -8,7 +8,7 @@ const teamPattern=/färjestad|farjestad|brynäs|brynas|frölunda|frolunda|luleå
 export function normalizeOdds(data,now=Date.now()){
  const provider=['The Odds API','OddsPapi'].includes(data?.provider)?data.provider:'Befintlig oddskälla';
  const base={configured:data?.configured===true,provider,region:'se',updatedAt:when(data?.updatedAt),games:[],informationOnly:true};
- if(data?.error)return {...base,error:'Oddskällan är tillfälligt begränsad. Försök igen senare.'};
+ if(data?.error){const quotaReached=/skyddsgräns|kvot|quota|rate.?limit/i.test(String(data.error));return {...base,quotaReached,error:quotaReached?'Oddskällans skyddsgräns är nådd. Försök igen senare.':'Oddskällan är tillfälligt begränsad. Försök igen senare.'}}
  if(!base.configured)return base;
  for(const g of (Array.isArray(data.games)?data.games:[]).slice(0,100)){
   const ts=Date.parse(g.commence_time),home=clean(g.home_team),away=clean(g.away_team);
@@ -29,6 +29,7 @@ export function normalizeOdds(data,now=Date.now()){
  }
  return base;
 }
+export function originalOddsFetcher(env){return env.ORIGINAL_ODDS?.fetch?((url,options)=>env.ORIGINAL_ODDS.fetch(new Request(url,options))):fetch}
 export async function sharedOddsSnapshot(storage,fetcher=fetch,now=Date.now()){
  const cached=await storage.get('betaOdds728');
  if(cached&&now-cached.checked<ODDS_INTERVAL)return cached.data;

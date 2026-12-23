@@ -52,5 +52,11 @@
     "crons": [
       "5 * * * *"
     ]
-  }
+  },
+  "services": [
+    {
+      "binding": "ORIGINAL_ODDS",
+      "service": "shl-insider"
+    }
+  ]
 }

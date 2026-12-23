@@ -1,5 +1,5 @@
 import {refreshSportSnapshot,readSportSnapshot} from './playSport.js';
-import {sharedOddsSnapshot} from './playExtras.js';
+import {sharedOddsSnapshot,originalOddsFetcher} from './playExtras.js';
 // Public news discovery metadata, not article downloads.
 // GDELT terms: https://www.gdeltproject.org/about.html#terms
 const index='https://api.gdeltproject.org/api/v2/doc/doc';
@@ -95,7 +95,7 @@ export class PlayNewsDigest{
  constructor(state,env){this.state=state;this.storage=state.storage;this.env=env;this.pending=null}
  async fetch(req){
  const path=new URL(req.url).pathname;
- if(path==='/odds/read'&&req.method==='GET'&&this.env.BETA_ODDS_DISPLAY==='true'){if(!this.oddsPending)this.oddsPending=sharedOddsSnapshot(this.storage).finally(()=>{this.oddsPending=null});return Response.json(await this.oddsPending)}
+ if(path==='/odds/read'&&req.method==='GET'&&this.env.BETA_ODDS_DISPLAY==='true'){if(!this.oddsPending)this.oddsPending=sharedOddsSnapshot(this.storage,originalOddsFetcher(this.env)).finally(()=>{this.oddsPending=null});return Response.json(await this.oddsPending)}
  if(path==='/sport/refresh'&&req.method==='POST'){if(!this.sportPending)this.sportPending=refreshSportSnapshot(this.storage,this.env).finally(()=>{this.sportPending=null});await this.sportPending;return Response.json({ok:true})}
  if(/^\/sport\/(games|table)$/.test(path)&&req.method==='GET'){let d=await readSportSnapshot(this.storage,path.split('/').pop());return Response.json(d||{error:'Matchdata väntar på anslutning.'},{status:d?200:503})}
  if(path==='/read'&&req.method==='GET'){let d=await this.storage.get('digest');if((!d?.items?.length||d.feedVersion!=='728')&&this.env.PLAY_SHL_RSS==='true'){if(!this.pending)this.pending=this.refresh().finally(()=>{this.pending=null});if(this.state.waitUntil){this.state.waitUntil(this.pending.catch(()=>{}))}else{try{await this.pending}catch{}d=await this.storage.get('digest')}}return Response.json(d||{items:[],updatedAt:null})}

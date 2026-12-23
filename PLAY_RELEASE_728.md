@@ -5,3 +5,5 @@
 - Hockeymagasinet: headline and additional news links open the in-app reader; previews shorter than the full editorial or AI summary. Original articles are offered via user-initiated standard iframe only on known public publisher domains; publisher frame restrictions/paywalls remain in force, and an external source link remains available. No original full-text mirroring. 
 - Original 7.24 branch remains unchanged. Club logos, existing official match data adapter, photos, podcasts, video player, forum and other shortcuts preserved. 
 - Candidate web version incremented. Android project version incremented, but not signed or published.
+
+- Live check: original endpoint reports its configured quota protection has been reached. The restored UI does not generate substitute prices. Added a private Worker service binding to the owner's original service and a shared-cache fallback protected by the same original quota; the comparison panel reports the quota state when returned. No budget or API key modified.

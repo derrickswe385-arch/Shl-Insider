@@ -1,7 +1,7 @@
 // Independent Play candidate. Read-only shared odds snapshot uses the original provider account; original UI remains unchanged.
 import original,{HockeyForum} from './stability724.js';
 import {PlayNewsDigest,latestDigest,refreshDigest,filterDigest,attribution,rssSources,articleDomains} from './playNews.js';
-import {socialPermalink,videoTelegram} from './playExtras.js';
+import {socialPermalink,videoTelegram,sharedOddsSnapshot,originalOddsFetcher} from './playExtras.js';
 import {sportResponse,refreshSport} from './playSport.js';
 import {editorialGames,editorialPlayers,editorialArticles} from './playEditorial.js';
 import {players,answerText} from './worker.js';
@@ -80,7 +80,7 @@ async function magazine(req,env){
 const readDomains=[...new Set([...articleDomains,...Object.values(sources).map(x=>x[1]),'matchkoll.com','ishockeytabellen.se','svenskpuck.se'])];
 async function telegramFeed(req,env){
  const team=new URL(req.url).searchParams.get('team');if(!Object.hasOwn(clubs,team))return json({error:'Okänt lag'},400);
- const d=await latestDigest(env),news=filterDigest([...d.items,...(env.PLAY_EDITORIAL_SNAPSHOT==='true'?editorialArticles:[])],{team,days:10});
+ const d=await latestDigest(env),unique=new Map();for(const a of [...d.items,...(env.PLAY_EDITORIAL_SNAPSHOT==='true'?editorialArticles:[])]){let prev=unique.get(a.url);if(!prev||['editorial','ai-summary'].includes(a.mode))unique.set(a.url,a)}const news=filterDigest([...unique.values()],{team,days:10});
  const seen=new Set(),items=[];
  // Only authorized official Meta connections, never scrape feeds or republish captions.
  const id=clubs[team][0],social=[['instagram','Instagram','instagram.com',!!(env.IG_TOKEN&&env.IG_USER_ID)],['facebook','Facebook','facebook.com',!!(env.FB_TOKEN&&(env['FB_PAGE_'+id]||env['FB_PAGE_'+id.normalize('NFD').replace(/[\u0300-\u036f]/g,'')]))]];
@@ -94,10 +94,19 @@ async function telegramFeed(req,env){
  for(const a of news.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))){if(seen.has(a.url)||!readDomains.some(h=>safeURL(a.url,h)))continue;seen.add(a.url);items.push({url:a.url,source:a.source,text:a.mode==='link'?a.title:(a.title+' · '+a.summary).slice(0,420),date:a.date,kind:'news'})}
  return json({items:items.slice(0,24),socialConnected:items.some(a=>a.kind==='social'),team});
 }
+let oddsFallbackPending=null,oddsFallbackMemory=new Map();
 async function playOdds(env){
  const unavailable={configured:false,games:[],informationOnly:true,provider:'Befintlig oddskälla'};
- try{if(env.PLAY_NEWS){let id=env.PLAY_NEWS.idFromName('shared-odds'),r=await env.PLAY_NEWS.get(id).fetch('https://news.internal/odds/read');if(r.ok)return json(await r.json())}}catch{}
- return json({...unavailable,error:'Oddsdata är tillfälligt otillgänglig.'});
+ // The existing global-news object has the persistent shared cache. If temporarily
+ // unavailable, the edge cache plus in-isolate single-flight still respect the
+ // original Worker's separate persistent daily/monthly quota.
+ try{if(env.PLAY_NEWS){let id=env.PLAY_NEWS.idFromName('global-news'),r=await env.PLAY_NEWS.get(id).fetch('https://news.internal/odds/read');if(r.ok)return json(await r.json())}}catch{}
+ if(!oddsFallbackPending)oddsFallbackPending=(async()=>{
+   const cacheKey=new Request('https://hockey-insider-play.derrickswe385.workers.dev/_internal/cache/odds');
+   const storage={async get(k){if(oddsFallbackMemory.has(k))return oddsFallbackMemory.get(k);try{const hit=await caches.default.match(cacheKey);if(hit){const d=await hit.json();oddsFallbackMemory.set(k,d);return d}}catch{}},async put(k,v){oddsFallbackMemory.set(k,v);try{await caches.default.put(cacheKey,new Response(JSON.stringify(v),{headers:{'Content-Type':'application/json','Cache-Control':'public,max-age=7200'}}))}catch{}}};
+   try{return await sharedOddsSnapshot(storage,originalOddsFetcher(env))}catch{return {...unavailable,error:'Oddsdata är tillfälligt otillgänglig.'}}
+ })().finally(()=>{oddsFallbackPending=null});
+ return json(await oddsFallbackPending);
 }
 const client=String.raw`
 function playSourceLinks(p){let c=card(p);E('h3','Hockeykällor',c);for(let [n,u] of [[s.team,'https://'+CLUBS[s.team][1]+'/'],['HockeyNews','https://hockeynews.se/'],['Hockeysverige','https://hockeysverige.se/'],['SVT Sport','https://www.svt.se/sport/ishockey'],['Sportbladet','https://www.aftonbladet.se/sportbladet/hockey'],['Värmlands Folkblad','https://www.vf.se/'],['NWT','https://www.nwt.se/']]){link(c,n+' ↗',u)}}
@@ -179,7 +188,7 @@ export function enhancePlay(h,dataApproved=false,oddsEnabled=false,telegramEnabl
  h=requireReplace(h,'if(!checked||now-checked>=(fast?60000:300000)){checked=now;prices9(!!fast)}','if(!checked||now-checked>=600000){checked=now;prices9(false)}');
  h=replaceBlock(h,'async function getOdds(fresh=false,region=oddsRegion){','function oddsMessage(', "async function getOdds(){if(serverOddsCache&&Date.now()-serverOddsCache.time<600000)return serverOddsCache.data;let data=await api('odds');serverOddsCache={time:Date.now(),data};return data}");
  h=requireReplace(h,"try{quotes9=await getOdds(fresh);paint9()}catch{quotes9=null;paint9()}","try{quotes9=await getOdds(fresh);paint9()}catch{quotes9={configured:false,games:[]};paint9()}");
- h=requireReplace(h,"if(!match){part.hidden=true;continue}","if(!match){part.hidden=g.hs!=null||Date.parse(g.date)<Date.now();if(!part.hidden){let status=E('small',!quotes9?'Hämtar odds…':quotes9.error||!quotes9.configured?'Odds ej tillgängliga':'Inga odds publicerade',part);status.className='oddsUnavailable'}continue}");
+ h=requireReplace(h,"if(!match){part.hidden=true;continue}","if(!match){part.hidden=g.hs!=null||Date.parse(g.date)<Date.now();if(!part.hidden){let status=E('small',!quotes9?'Hämtar odds…':quotes9.quotaReached?'Oddskvot nådd':quotes9.error||!quotes9.configured?'Odds ej tillgängliga':'Inga odds publicerade',part);status.className='oddsUnavailable'}continue}");
  h=requireReplace(h,"rows.find(x=>x.rank===rows[0].rank&&x.three)","rows.find(x=>x.rank===rows[0]?.rank&&x.three)");
  h=requireReplace(h,"side(g.home);E('strong',g.hs!=null?g.hs+' – '+g.as:'mot',c);side(g.away)","side(g.home);E('strong',g.hs!=null?g.hs+' – '+g.as:'mot',c);side(g.away);if(g.hs==null&&Date.parse(g.date)>Date.now()){let part=E('div','',p);part.className='miniOdds matchMiniOdds';part.game=g;paint9()}");
  h=requireReplace(h,"let parts=[...document.querySelectorAll('.miniOdds')]","let parts=[...document.querySelectorAll('.band .miniOdds')]");
