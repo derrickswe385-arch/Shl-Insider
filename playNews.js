@@ -142,6 +142,105 @@ export function rssMetadata(xml,feed,now=Date.now()){
  const seendate=new Date(date).toISOString().replace(/[-:]|\.\d{3}/g,'');const excerpt=plain(field('description')).slice(0,600);if(feed.club&&/\b(sdhl|damlag|damhockey|j20|j18|juniorlag|hockeyallsvenskan)\b/i.test(title+' '+field('category')))continue;const n=normalizeMetadata({url:url.url,title,seendate,language:'Swedish',excerpt},now,!feed.mixed);if(n)out.push({...n,international:n.international||feed.international===true||internationalTopic.test(field('category')),discovery:feed.id,dateType:'published'})
  }return out;
 }
+// Dedicated publisher-provided team feeds, verified in https://hockeynews.se/rss/lag.
+// Only used by AI discovery, not the magazine. Existing publisher opt-in is honored.
+const targetSlugs736={'Färjestad BK':'farjestad-bk','Brynäs IF':'brynas-if','Frölunda HC':'frolunda-hc','Luleå HF':'lulea-hf','Skellefteå AIK':'skelleftea-aik','Rögle BK':'rogle-bk','Växjö Lakers HC':'vaxjo-lakers','Örebro HK':'orebro-hockey','Timrå IK':'timra-ik','IF Malmö Redhawks':'malmo-redhawks','Linköping HC':'linkoping-hc','HV 71':'hv71','Djurgårdens IF':'djurgardens-if','IF Björklöven':'if-bjorkloven'};
+const targetNames736={'Färjestad BK':['Färjestad','FBK'],'Brynäs IF':['Brynäs'],'Frölunda HC':['Frölunda'],'Luleå HF':['Luleå Hockey','Luleå HF','Luleå'],'Skellefteå AIK':['Skellefteå AIK','Skellefteå'],'Rögle BK':['Rögle','RBK'],'Växjö Lakers HC':['Växjö Lakers','Växjö'],'Örebro HK':['Örebro Hockey','Örebro HK','Örebro'],'Timrå IK':['Timrå'],'IF Malmö Redhawks':['Malmö Redhawks','Redhawks','Malmö'],'Linköping HC':['Linköping HC','LHC','Linköping'],'HV 71':['HV71','HV 71'],'Djurgårdens IF':['Djurgården'],'IF Björklöven':['Björklöven']};
+export const targetTeamFeeds736=Object.entries(targetSlugs736).map(([team,slug])=>({name:'HockeyNews',id:'HockeyNews · '+team,url:'https://hockeynews.se/rss/lag/'+slug+'/feed.xml',domain:'hockeynews.se',info:'https://hockeynews.se/rss/lag',enabled:'PLAY_PUBLISHER_RSS',team}));
+const targetTopics736={
+ injury:{label:'Skadeläge',query:'(skada OR skador OR skadad OR skadade OR skadeläge OR frånvaro OR sjukdom OR rehab OR comeback OR saknas OR missar)',pattern:/\b(?:skad\p{L}*|frånvaro|rehab\p{L}*|hjärnskakning\p{L}*|sjuk\p{L}*|comeback|saknas|saknade|missar|spelar inte|borta från|borta i|borta resten|åter i spel|tillbaka efter)\b/iu},
+ transfer:{label:'Värvningar',query:'(värvning OR värvar OR nyförvärv OR förstärkning OR silly OR kontrakt OR lämnar OR övergång OR förlänger)',pattern:/\b(?:värv\p{L}*|nyförvärv\p{L}*|förstärk\p{L}*|silly|kontrakt\p{L}*|övergång\p{L}*|lämnar|förläng\p{L}*|rykte\p{L}*)\b/iu},
+ squad:{label:'Truppnytt',query:'(trupp OR laguppställning OR tränare OR sportchef OR spelartrupp OR debut OR förstärkning OR kontrakt)',pattern:/\b(?:trupp\p{L}*|laguppställning\p{L}*|tränar\p{L}*|sportchef\p{L}*|spelartrupp\p{L}*|debut\p{L}*|förstärk\p{L}*|kontrakt\p{L}*|femma|lagbygge\p{L}*)\b/iu},
+ news:{label:'Hockeynytt',query:'',pattern:/./}
+};
+const otherLeague736=/\b(?:sdhl|damlag|damhockey|j20|j18|juniorlag|hockeyallsvenskan)\b/i;
+const specialist736=new Set(['SHL','HockeyNews','Hockeysverige','Hockeybladet','Hockeyresultat','Hockeypuls']);
+const hockey736=/\b(?:shl|ishockey|hockey|hockeyspelare|hockeylag|hockeyklubb|hockeytränare|redhawks|lakers|fbk|lhc|hv71|öhk|rbk|saik)\b/i;
+const validTarget736=(team,topic)=>(team==='all'||Object.hasOwn(targetSlugs736,team))&&Object.hasOwn(targetTopics736,topic);
+export function targetedQuery736(team,topic){
+ if(!validTarget736(team,topic))return null;
+ const u=new URL(index),name=team==='all'?'SHL':'('+targetNames736[team].map(t=>'"'+t+'"').join(' OR ')+')';
+ u.searchParams.set('query',[name,'(hockey OR ishockey OR SHL)',targetTopics736[topic].query,'sourcelang:swedish sourcecountry:sweden'].filter(Boolean).join(' '));
+ for(const [k,v] of Object.entries({mode:'artlist',format:'json',maxrecords:'50',sort:'datedesc',timespan:topic==='injury'?'35d':'45d'}))u.searchParams.set(k,v);
+ return u.href
+}
+function discoveryRow736(m,team,topic,feed){
+ const ctx=m.headline+' '+m.excerpt,facility=feed?.team===team||feed?.club&&feed.name===team;
+ if(otherLeague736.test(ctx))return null;
+ if(!facility&&!specialist736.has(m.source)&&!teams.some(([n])=>n===m.source)&&!hockey736.test(ctx))return null;
+ if(team!=='all'&&!facility&&!m.teams.includes(team))return null;
+ if(!targetTopics736[topic].pattern.test(ctx))return null;
+ // GDELT's result is a headline, not proof of what the article or subject says.
+ // The selected club's feed is a discovery tag, not proof an injury belongs to that club.
+ const names=[...new Set([...m.teams,...(facility&&team!=='all'?[team]:[])])];
+ return {...resultRow(m,fallback(m)),teams:names,kind:topic==='news'?m.kind:targetTopics736[topic].label,
+   dateType:m.dateType||'indexed',targeted:true,searchContext:feed?m.excerpt.slice(0,600):'',
+   searchScope:facility?'lagflöde · kan även gälla motståndare':feed?'offentlig RSS':'nyhetsindex · endast rubrik'}
+}
+async function boundedFeed736(r){
+ if(!r.ok)throw Error('Källa otillgänglig');
+ const reader=r.body?.getReader();if(!reader)throw Error('Tomt svar');
+ const decoder=new TextDecoder();let raw='',size=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>750000)throw Error('För stort svar');raw+=decoder.decode(value,{stream:true})}return raw+decoder.decode()}finally{try{await reader.cancel()}catch{}}
+}
+// A single shared discovery instance: finite team/topic keys and cached feed data.
+// Only predefined hockey terms leave the Worker; never send users' chat/history.
+// No new model calls, credentials, metered odds calls or article-body downloads.
+export class TargetHockeySearch736{
+ constructor(storage,env,fetcher=fetch,clock=Date.now){this.storage=storage;this.env=env;this.fetcher=fetcher;this.clock=clock;this.memo=new Map();this.inflight=new Map();this.indexGate=Promise.resolve()}
+ async cached(key,load,ttl=2*3600000){
+  const now=this.clock(),prev=this.memo.get(key);if(prev&&now<prev.until)return prev.value;
+  if(this.inflight.has(key))return this.inflight.get(key);
+  // Cache public excerpts only in this short-lived in-memory cache.
+  for(const [k,v] of this.memo)if(v.until<=now)this.memo.delete(k);
+  let p=(async()=>{let value;try{value=await load()}catch{value={ok:false,items:[]}};this.memo.set(key,{until:this.clock()+(value.ok?ttl:20*60000),value});return value})().finally(()=>this.inflight.delete(key));
+  this.inflight.set(key,p);return p
+ }
+ async takeIndex(){
+  // Shared persisted hard cap, serialized across all concurrent club requests.
+  const next=this.indexGate.then(async()=>{let now=this.clock(),date=new Date(now).toISOString().slice(0,10),b=await this.storage.get('targetIndexBudget736');
+   if(b?.date!==date)b={date,count:0,last:0};if(b.count>=24||now-b.last<10000)return false;
+   await this.storage.put('targetIndexBudget736',{date,count:b.count+1,last:now});return true
+  });this.indexGate=next.catch(()=>{});return next
+ }
+ async readFeed(feed){
+  return this.cached('rss:'+feed.id,async()=>{
+   let r=await this.fetcher(feed.url,{headers:{Accept:'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(7000)});
+   if(r.url){const u=new URL(r.url);if(u.protocol!=='https:'||u.hostname!==feed.domain&&!u.hostname.endsWith('.'+feed.domain))throw Error('Oväntad källa')}
+   const raw=await boundedFeed736(r);if(!/<rss[\s>]/i.test(raw))throw Error('Ogiltigt RSS-flöde');
+   return {ok:true,items:rssMetadata(raw,feed,this.clock()).slice(0,100)}
+  })
+ }
+ async readIndex(team,topic){
+  return this.cached('gdelt:'+team+':'+topic,async()=>{
+   if(!await this.takeIndex())return {ok:false,limited:true,items:[]};
+   const r=await this.fetcher(targetedQuery736(team,topic),{headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(7000)});
+   const d=JSON.parse(await boundedFeed736(r));if(!Array.isArray(d.articles))throw Error('Ogiltigt nyhetsindex');
+   return {ok:true,items:d.articles.slice(0,50).map(a=>normalizeMetadata(a,this.clock())).filter(Boolean)}
+  })
+ }
+ async search(team,topic){
+  if(!validTarget736(team,topic))throw Error('Ogiltig sökning');
+  const feeds=[...targetTeamFeeds736.filter(f=>f.team===team),...rssSources.filter(f=>f.club?f.name===team:!f.international&&(['HockeyNews RSS','Hockeysverige RSS','SVT Sport RSS','SHL RSS','Sportbladet RSS'].includes(f.id)||(team==='Färjestad BK'&&['VF RSS','NWT RSS'].includes(f.id))))].filter(f=>this.env[f.enabled]==='true');
+  const results=await Promise.all([this.readIndex(team,topic),...feeds.map(f=>this.readFeed(f))]);
+  const checked=[],unavailable=[],rows=new Map();
+  let now=this.clock(),min=now-(topic==='injury'?35:45)*day;
+  for(let i=0;i<results.length;i++){const r=results[i],feed=feeds[i-1],label=feed?.id||'GDELT (riktad nyhetssökning)';
+   (r.ok?checked:unavailable).push(label);
+   for(const m of r.items||[]){if(Date.parse(m.date)<min)continue;const row=discoveryRow736(m,team,topic,feed);if(!row)continue;
+    const prev=rows.get(row.url);if(!prev||row.searchContext.length>prev.searchContext.length||row.dateType==='published'&&prev.dateType!=='published')rows.set(row.url,row)
+   }
+  }
+  return {version:736,team,topic,checked,unavailable,checkedAt:new Date(now).toISOString(),items:[...rows.values()].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,50)}
+ }
+}
+export async function targetedNews736(env,team,topic){
+ const empty={version:736,team,topic,items:[],checked:[],unavailable:['Riktad sökning'],checkedAt:null};
+ if(!validTarget736(team,topic))return empty;
+ try{const id=env.PLAY_NEWS.idFromName('chat-discovery736'),s=env.PLAY_NEWS.get(id),r=await s.fetch('https://news.internal/chat-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team,topic})});
+  if(r.ok){let d=await r.json();if(d.version===736&&d.team===team&&d.topic===topic&&Array.isArray(d.items)&&Array.isArray(d.checked))return d}
+ }catch{}return empty
+}
 export function shlRssMetadata(xml,now=Date.now()){return rssMetadata(xml,rssSources[0],now)}
 export async function collectDigest(previous,env={},fetcher=fetch,now=Date.now(),maxAI=12){
  const u=new URL(index);u.searchParams.set('query','(hockey OR "SHL" OR "Swedish Hockey League") sourcelang:swedish sourcecountry:sweden');u.searchParams.set('mode','artlist');u.searchParams.set('format','json');u.searchParams.set('maxrecords','100');u.searchParams.set('sort','datedesc');u.searchParams.set('timespan','3d');
@@ -187,6 +286,13 @@ export class PlayNewsDigest{
  constructor(state,env){this.state=state;this.storage=state.storage;this.env=env;this.pending=null}
  async fetch(req){
  const path=new URL(req.url).pathname;
+ if(path==='/chat-search'&&req.method==='POST'){
+  try{const raw=await req.text();if(raw.length>200)return new Response('Bad request',{status:400});const {team,topic}=JSON.parse(raw);
+   if(!validTarget736(team,topic))return new Response('Bad request',{status:400});
+   this.targetSearch736 ||= new TargetHockeySearch736(this.storage,this.env);
+   return Response.json(await this.targetSearch736.search(team,topic));
+  }catch{return Response.json({error:'Sökningen svarar inte'},{status:503})}
+ }
  if(path==='/odds/read'&&req.method==='GET'&&this.env.BETA_ODDS_DISPLAY==='true'){if(!this.oddsPending)this.oddsPending=sharedOddsSnapshot(this.storage,originalOddsFetcher(this.env)).finally(()=>{this.oddsPending=null});return Response.json(await this.oddsPending)}
  if(path==='/sport/refresh'&&req.method==='POST'){if(!this.sportPending)this.sportPending=refreshSportSnapshot(this.storage,this.env).finally(()=>{this.sportPending=null});await this.sportPending;return Response.json({ok:true})}
  if(/^\/sport\/(games|table)$/.test(path)&&req.method==='GET'){let d=await readSportSnapshot(this.storage,path.split('/').pop());return Response.json(d||{error:'Matchdata väntar på anslutning.'},{status:d?200:503})}

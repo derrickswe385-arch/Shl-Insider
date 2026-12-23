@@ -83,3 +83,37 @@ test('Previously empty link rows acquire distinct RSS previews without a new AI 
  const r=await collectDigest([prior],{PLAY_SHL_RSS:'true',AI:{run:async()=>{calls++;throw Error('not expected')}}},async url=>url.includes('gdelt')?Response.json({articles:[]}):new Response(xml),now,0);
  assert.equal(calls,0);assert.equal(r.length,1);assert.ok(r[0].shortPreview);assert.deepEqual(r[0].related,prior.related);assert.equal(r[0].aiAttempts731,3);
 });
+
+test('7.36 targeted search uses verified publisher team feed and fixed hockey/topic query; private chat never leaves app',async()=>{
+ const {targetTeamFeeds736,targetedQuery736,TargetHockeySearch736}=await import('./playNews.js');
+ assert.equal(targetTeamFeeds736.length,14);
+ assert.equal(targetTeamFeeds736.find(f=>f.team==='Örebro HK').url,'https://hockeynews.se/rss/lag/orebro-hockey/feed.xml');
+ assert.equal(targetedQuery736('https://evil.example','injury'),null);assert.equal(targetedQuery736('Örebro HK','user text'),null);
+ let query=new URL(targetedQuery736('Örebro HK','injury'));
+ assert.match(query.searchParams.get('query'),/Örebro Hockey/);assert.match(query.searchParams.get('query'),/skadade/);assert.equal(query.searchParams.get('timespan'),'35d');
+ const now=Date.now(),date=new Date(now).toUTCString();
+ const item=(title,url,description)=>'<item><title>'+title+'</title><link>'+url+'</link><pubDate>'+date+'</pubDate><description><![CDATA['+description+']]></description></item>';
+ const rss='<rss><channel>'+item('Besked inför nästa match','https://hockeynews.se/nyheter/truppbesked','Inför mötet berättar tränaren hur laget har tränat under uppehållet. Testspelaren i Örebro är skadad och missar nästa match.')+item('Nyhet om juniorlaget J20','https://hockeynews.se/nyheter/junior','En junior är skadad.')+item('Ny match','https://hockeynews.se/nyheter/annat','Örebro spelar nästa match på lördag.')+'</channel></rss>';
+ let calls=[],saved=new Map();const storage={get:async k=>saved.get(k),put:async(k,v)=>saved.set(k,v)};
+ const search=new TargetHockeySearch736(storage,{PLAY_PUBLISHER_RSS:'true'},async url=>{
+  calls.push(url);if(url.includes('gdelt'))return Response.json({articles:[
+   {title:'Örebro: spelare skadad i fotbollsmatch',url:'https://www.na.se/fotboll/1',seendate:new Date(now).toISOString().replace(/[-:]|\.\d{3}/g,''),language:'Swedish'},
+   {title:'Örebro Hockey rapporterar skadad spelare',url:'https://www.na.se/ishockey/2',seendate:new Date(now).toISOString().replace(/[-:]|\.\d{3}/g,''),language:'Swedish'}]});
+  return new Response(url.includes('/lag/')?rss:'<rss><channel></channel></rss>')
+ },()=>now);
+ const results=await Promise.all([search.search('Örebro HK','injury'),search.search('Örebro HK','injury')]);
+ assert.equal(results[0].items.length,2);assert.deepEqual(results[0],results[1]);assert.equal(calls.length,4); // 1 GDELT, 1 club-specific, 1 SHL, 1 Sportbladet.
+ const targeted=results[0].items.find(a=>a.source==='HockeyNews');
+ assert.match(targeted.searchContext,/Testspelaren i Örebro är skadad/);assert.equal(targeted.kind,'Skadeläge');assert.equal(targeted.dateType,'published');assert.ok(targeted.teams.includes('Örebro HK'));
+ assert.ok(!results[0].items.some(a=>a.url.includes('fotboll')||a.url.endsWith('junior')));
+ assert.equal(saved.get('targetIndexBudget736').count,1);
+ await search.search('Örebro HK','transfer');
+ assert.equal(calls.length,4,'same shared feeds and index cooldown; no duplicate external requests');
+});
+test('7.36 target discovery fails closed, keeps successful RSS when index is unavailable and enforces daily index cap',async()=>{
+ const {TargetHockeySearch736}=await import('./playNews.js');
+ const now=Date.now();let called=0;const state={date:new Date(now).toISOString().slice(0,10),count:24,last:now-60000};
+ const search=new TargetHockeySearch736({get:async()=>state,put:async()=>{throw Error('must not exceed quota')}},{PLAY_PUBLISHER_RSS:'true'},async url=>{called++;assert.ok(!url.includes('gdelt'));return new Response('<rss><channel></channel></rss>')},()=>now);
+ const d=await search.search('Örebro HK','injury');assert.equal(d.items.length,0);assert.ok(d.checked.includes('HockeyNews · Örebro HK'));assert.ok(d.unavailable.some(x=>x.startsWith('GDELT')));assert.equal(called,3);
+ await assert.rejects(search.search('not a club','injury'));assert.equal(called,3);
+});

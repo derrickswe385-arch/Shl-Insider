@@ -5,7 +5,7 @@ import app,{safeURL,linkItems,LICENSED_ARTICLES,PACKAGE} from './play725.js';
 import {shortcutCard713} from './shortcutCards713.js';
 const req=(path,opts)=>new Request('https://candidate.example'+path,opts);
 test('Play candidate uses distinct branding, new news layout and no external logo requests',async()=>{
- for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.35/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
+ for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.36/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
 });
 test('Protected old endpoints reject before network access',async()=>{for(const path of ['/api/odds','/api/ai-search','/api/news?feed=shl','/api/search?q=abc','/api/club-archive','/api/lines','/api/squad'])assert.equal((await app.fetch(req(path))).status,403,path);for(const path of ['/ice19/50.webp','/shortcut/712/news.webp','/shortcut/713/unknown.webp'])assert.equal((await app.fetch(req(path))).status,404)});
 test('No permission defaults to directory, no copied headlines or fulltext',async()=>{let r=await app.fetch(req('/api/magazine?team=F%C3%A4rjestad%20BK'));let d=await r.json();assert.equal(d.approved,0);assert.deepEqual(d.items,[]);assert.ok(d.links.some(x=>x.name==='Färjestad BK'));assert.equal(LICENSED_ARTICLES.length,0);});
@@ -81,4 +81,20 @@ test('7.35: AI quota denial is transparent and invalid model source references n
  let d=await(await app.fetch(ask(),env)).json();assert.equal(d.fallback,true);assert.match(d.answer,/skyddsgräns/);
  env.FORUM={idFromName:()=>2,get:()=>({fetch:async()=>Response.json({ok:true})})};env.AI={run:async()=>({response:'Denna uppgift kommer enligt källa [99].'})};
  d=await(await app.fetch(ask(),env)).json();assert.equal(d.fallback,true);assert.ok(!d.answer.includes('[99]'));
+});
+
+test('7.36 injury prompt uses targeted full public RSS context but never exposes raw context to the client or magazine',async()=>{
+ const now=new Date().toISOString();
+ const discovery={version:736,team:'Örebro HK',topic:'injury',checked:['HockeyNews · Örebro HK'],unavailable:['GDELT'],checkedAt:now,items:[{title:'Inför matchen',url:'https://hockeynews.se/nyheter/truppbesked',source:'HockeyNews',date:now,dateType:'published',kind:'Skadeläge',teams:['Örebro HK'],targeted:true,searchContext:'Efter uppvärmningen kom beskedet: Testspelaren i Örebro är skadad och missar nästa match.',searchScope:'lagflöde · kan även gälla motståndare'}]};
+ let targetCalls=0,modelInput;
+ const digest={items:[{title:'Skadad i fotbollsmatch i Örebro',url:'https://www.na.se/fotboll/a',source:'Nerikes Allehanda',teams:['Örebro HK'],date:now,kind:'Skadeläge',summary:'Spelaren missar fotbollsmatchen.'}],updatedAt:now};
+ const env={PLAY_NEWS:{idFromName:n=>n,get:id=>({fetch:async(url,init)=>{if(id==='chat-discovery736'){targetCalls++;assert.match(url,/chat-search$/);assert.deepEqual(JSON.parse(init.body),{team:'Örebro HK',topic:'injury'});return Response.json(discovery)}return Response.json(digest)}})},FORUM:{idFromName:()=>2,get:()=>({fetch:async()=>Response.json({ok:true,id:'test'})})},AI:{run:async(_,opts)=>{modelInput=JSON.parse(opts.messages[1].content);return {response:'Enligt förhandsinformationen kommer Testspelaren att saknas i nästa match på grund av en skada. [1]'}}}};
+ const request=new Request('https://candidate.example/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team:'Örebro HK',q:'Vilka skador har rapporterats?'})});
+ const d=await(await app.fetch(request,env)).json();assert.equal(d.mode,'chat');assert.equal(targetCalls,1);assert.equal(modelInput.underlag.length,1);assert.match(modelInput.underlag[0].fakta,/Testspelaren i Örebro är skadad/);assert.equal(d.sources[0].url,discovery.items[0].url);assert.ok(!JSON.stringify(d).includes('Efter uppvärmningen kom beskedet'));assert.equal(modelInput.sokstatus[0].antal,1);
+ const magazine=await(await app.fetch(req('/api/magazine?team=%C3%96rebro%20HK'),env)).json();assert.equal(targetCalls,1);assert.ok(!JSON.stringify(magazine).includes('truppbesked'));
+});
+test('7.36 no verified injury reports does not mean the club is injury-free',async()=>{
+ const env={PLAY_NEWS:{idFromName:n=>n,get:id=>({fetch:async()=>Response.json(id==='chat-discovery736'?{version:736,team:'Örebro HK',topic:'injury',items:[],checked:['HockeyNews · Örebro HK'],unavailable:['GDELT']}:{items:[]})})},AI:{run:async()=>{throw Error('must not invent facts')}}};
+ const ask=new Request('https://candidate.example/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team:'Örebro HK',q:'Vilka spelare är skadade?'})});
+ const d=await(await app.fetch(ask,env)).json();assert.match(d.answer,/inte att laget är skadefritt/);assert.match(d.answer,/den riktade källa som svarade/);assert.match(d.sources[0].url,/orebrohockey\.se/);
 });
