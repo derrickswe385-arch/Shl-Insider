@@ -40,7 +40,10 @@
     "BETA_SWEHOCKEY": "true",
     "PLAY_EDITORIAL_SNAPSHOT": "true",
     "PLAY_EXTRA_RSS": "true",
-    "PLAY_CLUB_RSS": "true"
+    "PLAY_CLUB_RSS": "true",
+    "BETA_ODDS_DISPLAY": "true",
+    "PLAY_TELEGRAM_ENABLED": "true",
+    "PLAY_TELEGRAM_VIDEOS": "true"
   },
   "ai": {
     "binding": "AI"
