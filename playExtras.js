@@ -78,13 +78,24 @@ export function describeSocialPost(caption,team){
  if(/mål|seger|vinst|vann|förlust|resultat/.test(t))return 'Klubben uppmärksammar matchhändelser eller resultat.';
  return 'Klubben har publicerat ett inlägg. Öppna originalet för att läsa vad som skrivits.';
 }
+// Instagram provides captions, not an article title. Display a brief first meaningful
+// line as a labeled excerpt without mirroring the full caption, hashtags or mentions.
+export function socialHeadline(value){
+ if(typeof value!=='string')return '';
+ const lines=value.slice(0,240).split(/\r?\n/).map(x=>x.replace(/[<>\u0000-\u001f]/g,'').replace(/https?:\/\/\S+/gi,'').replace(/(?:^|\s)[#@][\p{L}\p{N}_.-]+/gu,' ').replace(/\s+/g,' ').trim());
+ let line=lines.find(x=>/\p{L}{2,}/u.test(x)&&!/^Instagram$/i.test(x));if(!line)return '';
+ const sentence=line.match(/^.{4,110}?[.!?](?=\s|$)/u)?.[0];if(sentence)line=sentence;
+ const words=line.split(/\s+/);let excerpt=words.slice(0,16).join(' ');if([...excerpt].length>92){const cut=[...excerpt].slice(0,92).join('');excerpt=cut.replace(/\s+\S*$/,'')||cut}
+ return excerpt!==line?excerpt.replace(/[,:;–-]$/,'')+'…':excerpt;
+}
 export function normalizeSocialPosts(posts,source,team,now=Date.now()){
  const domain=source==='Instagram'?'instagram.com':'facebook.com',seen=new Set(),out=[];
  for(const a of Array.isArray(posts)?posts:[]){
   const url=socialPermalink(a.url,domain),date=when(a.date),likes=Number(a.likes);
   if(!url||!date||Date.parse(date)>now+60000||Date.parse(date)<now-30*day||seen.has(url))continue;
   if(source==='Instagram'&&Number.isFinite(likes)&&likes<101)continue;
-  seen.add(url);out.push({url,source,text:describeSocialPost(a.title,team),date,kind:'social',...(Number.isFinite(likes)&&likes>=0?{likes}:{}),by:team});
+  const headline=socialHeadline(a.title||a.caption||a.message);
+  seen.add(url);out.push({url,source,...(headline?{headline}:{}),text:describeSocialPost(a.title||a.caption||a.message,team),date,kind:'social',...(Number.isFinite(likes)&&likes>=0?{likes}:{}),by:team});
  }
  return out.slice(0,8);
 }
