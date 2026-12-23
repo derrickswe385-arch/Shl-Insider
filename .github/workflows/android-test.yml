@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['release/hockey-insider-play']
-    paths: ['.github/workflows/android-test.yml', 'android/**', 'play725.js', 'playNews.js', 'play725.test.mjs', 'playNews.test.mjs', 'package.json', 'wrangler.jsonc']
+    paths: ['.github/workflows/android-test.yml', 'android/**', 'play725.js', 'playNews.js', 'playSport.js', 'playSport.test.mjs', 'play725.test.mjs', 'playNews.test.mjs', 'package.json', 'wrangler.jsonc']
 permissions:
   contents: read
 jobs:
@@ -37,7 +37,7 @@ jobs:
       - name: Save internal test artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: hockey-insider-play-7.25.1-unsigned
+          name: hockey-insider-play-7.26.0-unsigned
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab

@@ -1,10 +1,10 @@
 {
   "name": "shl-insider",
-  "version": "7.25.0",
+  "version": "7.26.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test.mjs launch-security.test.mjs stability724.test.mjs play725.test.mjs playNews.test.mjs",
+    "test": "node --test test.mjs launch-security.test.mjs stability724.test.mjs play725.test.mjs playNews.test.mjs playSport.test.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },

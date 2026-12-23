@@ -1,3 +1,4 @@
+import {refreshSportSnapshot,readSportSnapshot} from './playSport.js';
 // Public news discovery metadata, not article downloads.
 // GDELT terms: https://www.gdeltproject.org/about.html#terms
 const index='https://api.gdeltproject.org/api/v2/doc/doc';
@@ -52,6 +53,8 @@ export class PlayNewsDigest{
  constructor(state,env){this.storage=state.storage;this.env=env;this.pending=null}
  async fetch(req){
  const path=new URL(req.url).pathname;
+ if(path==='/sport/refresh'&&req.method==='POST'){if(!this.sportPending)this.sportPending=refreshSportSnapshot(this.storage,this.env).finally(()=>{this.sportPending=null});await this.sportPending;return Response.json({ok:true})}
+ if(/^\/sport\/(games|table)$/.test(path)&&req.method==='GET'){let d=await readSportSnapshot(this.storage,path.split('/').pop());return Response.json(d||{error:'Matchdata väntar på anslutning.'},{status:d?200:503})}
  if(path==='/read'&&req.method==='GET')return Response.json(await this.storage.get('digest')||{items:[],updatedAt:null});
  if(path!=='/refresh'||req.method!=='POST')return new Response('Not found',{status:404});
  if(!this.pending){this.pending=this.refresh().finally(()=>{this.pending=null})}

@@ -32,7 +32,8 @@
   ],
   "vars": {
     "PLAY_LINK_SOURCES": "",
-    "PLAY_SPORT_DATA_APPROVED": "false"
+    "PLAY_SPORT_DATA_APPROVED": "false",
+    "PLAY_SPORTSTATS_ENABLED": "true"
   },
   "ai": {
     "binding": "AI"
