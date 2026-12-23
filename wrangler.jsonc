@@ -35,7 +35,8 @@
     "PLAY_SPORT_DATA_APPROVED": "false",
     "PLAY_SPORTSTATS_ENABLED": "true",
     "PLAY_SHL_RSS": "true",
-    "PLAY_PUBLISHER_RSS": "true"
+    "PLAY_PUBLISHER_RSS": "true",
+    "BETA_CLUB_LOGOS": "true"
   },
   "ai": {
     "binding": "AI"

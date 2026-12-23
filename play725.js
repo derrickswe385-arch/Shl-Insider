@@ -123,13 +123,13 @@ const csp="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'sel
 export default {async scheduled(controller,env,ctx){ctx.waitUntil(refreshDigest(env));ctx.waitUntil(refreshSport(env))},async fetch(req,env={},ctx){
  const u=new URL(req.url),p=u.pathname,dataApproved=env.PLAY_SPORT_DATA_APPROVED==='true';
  if(p==='/api/magazine'&&req.method==='GET')return magazine(req,env);
- if(p==='/api/health')return json({version:VERSION,edition:'play',fullText:LICENSED_ARTICLES.some(a=>a.permission==='fulltext'&&a.grant),odds:false,sportData:dataApproved||Boolean(env.SPORTSTATS_KEY&&env.PLAY_SPORTSTATS_ENABLED==='true'),podcasts:true,youtube:true,linkSources:[...allowed(env)],automaticNews:!!env.PLAY_NEWS});
+ if(p==='/api/health')return json({version:VERSION,edition:'play',fullText:LICENSED_ARTICLES.some(a=>a.permission==='fulltext'&&a.grant),odds:false,sportData:dataApproved||Boolean(env.SPORTSTATS_KEY&&env.PLAY_SPORTSTATS_ENABLED==='true'),podcasts:true,youtube:true,linkSources:[...allowed(env)],automaticNews:!!env.PLAY_NEWS,clubLogos:env.BETA_CLUB_LOGOS==='true'});
  if(p==='/api/ask'&&req.method==='POST')return askPlay(req,env);
  if(['/api/games','/api/table'].includes(p)&&req.method==='GET'&&!dataApproved){let d=await sportResponse(env,p.split('/').pop());return d?json(d):json({error:'Matchdata väntar på en ansluten datakälla.'},503)}
  if(p==='/api/social'&&(req.method!=='GET'||!Object.values(clubs).some(x=>x[0].toLowerCase()===u.searchParams.get('feed'))&&u.searchParams.get('feed')!=='shl'))return json({error:'Okänd videokälla.'},400);
  if(paused.has(p)||(sport.has(p)&&!dataApproved))return json({error:'Funktionen väntar på rättighetskontroll i denna butiksversion.'},403);
  if(p==='/icon.svg'||p==='/icon.png')return icon();
- if(/^\/team\/[a-z0-9_]+\.svg$/i.test(p))return badge(p.slice(6,-4));
+ if(/^\/team\/[a-z0-9_]+\.svg$/i.test(p)){const id=p.slice(6,-4);if(env.BETA_CLUB_LOGOS==='true'&&Object.values(clubs).some(c=>c[2]===id))return new Response(null,{status:302,headers:{Location:'https://sportality.cdn.s8y.se/team-logos/'+id+'.svg','Cache-Control':'no-store'}});return badge(id)}
  if(/^\/play-art\//.test(p))return icon();
  const shortcut=p.match(/^\/shortcut\/713\/([a-z]+)\.webp$/);if(shortcut&&shortcutPhotoKeys.has(shortcut[1]))return shortcutCard713(shortcut[1]);
  if(p==='/hero.webp'||p==='/ice19/30.webp')return original.fetch(req,env,ctx);
@@ -137,6 +137,6 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(refreshDigest(
  if(p==='/manifest.webmanifest')return json({name:'Hockey Insider',short_name:'Hockey Insider',start_url:'/',display:'standalone',background_color:'#f0f3f7',theme_color:'#132943',icons:[{src:'/icon.svg',sizes:'any',type:'image/svg+xml'}]});
  if(p==='/.well-known/assetlinks.json'){let fp=String(env.ANDROID_RELEASE_CERT_SHA256||'').trim().toUpperCase();return /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(fp)?json([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:PACKAGE,sha256_cert_fingerprints:[fp]}}]):json([],404)}
  const r=await original.fetch(req,env,ctx);if(req.method!=='GET'||!r.ok||!r.headers.get('Content-Type')?.includes('text/html'))return r;
- const headers=new Headers(r.headers);headers.delete('Content-Length');headers.delete('ETag');headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',csp);
+ const headers=new Headers(r.headers);headers.delete('Content-Length');headers.delete('ETag');headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',env.BETA_CLUB_LOGOS==='true'?csp.replace('img-src \'self\' data:',"img-src 'self' data: https://sportality.cdn.s8y.se"):csp);
  const html=await r.text();try{return new Response(p==='/'?enhancePlay(html,dataApproved):html.replaceAll('SHL Insider','Hockey Insider'),{status:r.status,headers})}catch(e){return new Response('Butiksversionens innehåll behöver kontrolleras. '+esc(e.message),{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}
 }};
