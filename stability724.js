@@ -32,6 +32,8 @@ const reportClient724=`function reportButton724(host,d){
 const oldApi="async function api(path,opts){if(path==='games')return schedule();let r=await fetch('/api/'+path,opts),raw=await r.text(),j;try{j=JSON.parse(raw)}catch{throw Error('Servern gav ett ogiltigt svar (HTTP '+r.status+').')}if(!r.ok)throw Error(j.error||'Datakällan svarar inte');return j}";
 const newApi=`async function api(path,opts){if(path==='games')return schedule();let r,raw,j;try{r=await fetch('/api/'+path,{...opts,signal:opts?.signal||AbortSignal.timeout(20000)});raw=await r.text()}catch(e){throw Error(!navigator.onLine?'Ingen internetanslutning. Försök igen när du är online.':e.name==='TimeoutError'||e.name==='AbortError'?'Det tog för lång tid att hämta uppgifter. Försök igen.':'Ingen kontakt med datakällan. Försök igen.')}try{j=JSON.parse(raw)}catch{throw Error('Datakällan svarade inte som väntat. Försök igen.')}if(!r.ok)throw Error(j.error||(r.status===429?'Tillfällig gräns nådd. Försök igen senare.':'Datakällan svarar inte. Försök igen.'));return j}`;
 export function enhance724(html){
+ // Keep the visible web release in sync with this entrypoint; APK version is independent.
+ html=html.replace('<small>Version 7.20</small>','<small>Version 7.24</small>');
  // Filter the actual catalogs, not just their visible labels. Preserve all verified photo credits.
  const hold=new Set(photoHold724.map(x=>decodeURIComponent(x)));
  for(const name of ['archive20','more21']){

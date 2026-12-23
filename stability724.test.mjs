@@ -17,6 +17,7 @@ function rooms(){
 }
 test('7.24: photos awaiting license confirmation are excluded and the report UI is valid',async()=>{
  const h=await (await worker.fetch(request('/'))).text();
+ assert.match(h,/\<small\>Version 7\.24\<\/small\>/);assert.doesNotMatch(h,/Version 7\.20<\/small>/);
  assert.match(h,/reportButton724\(turn,d\)/);assert.match(h,/reportButton724\(out,d\)/);
  assert.match(h,/Endast godkända testadresser/);assert.match(h,/Ingen internetanslutning/);
  for(const name of ['archive20','more21']){
@@ -84,11 +85,14 @@ test('7.24: shared table cache coalesces requests; stale table survives a short 
  let calls=0,broken=false;
  globalThis.fetch=async url=>{calls++;return !broken&&String(url).includes('/Standings/')?new Response(h):new Response('Error',{status:503})};
  try{
-  const path='/api/table?season=2027',a=await Promise.all([worker.fetch(request(path)),worker.fetch(request(path))]);
-  assert.equal((await a[0].json()).rows.length,14);assert.equal(calls,3);
-  assert.equal((await(await worker.fetch(request(path))).json()).rows.length,14);assert.equal(calls,3);
+  const path='/api/table?season=2027',a=await Promise.all(Array.from({length:30},()=>worker.fetch(request(path))));
+  for(const response of a){assert.equal(response.status,200);assert.equal((await response.json()).rows.length,14)}assert.equal(calls,3);
+  const warm=await Promise.all(Array.from({length:20},()=>worker.fetch(request(path))));
+  for(const response of warm){assert.equal(response.status,200);assert.equal((await response.json()).rows.length,14)}assert.equal(calls,3);
   const [key,record]=[...cache.entries()][0];const data=await record.json();data.at-=100000;cache.set(key,Response.json(data));broken=true;
   const stale=await(await worker.fetch(request(path))).json();assert.equal(stale.stale,true);assert.equal(stale.rows.length,14);
+  data.at=Date.now()-16*60_000;cache.set(key,Response.json(data));
+  const expired=await(await worker.fetch(request(path))).json();assert.notEqual(expired.stale,true);
  }finally{globalThis.fetch=originalFetch;if(oldCaches===undefined)delete globalThis.caches;else globalThis.caches=oldCaches}
 });
 test('7.24: exact verified Firebase moderator sees and removes a reported response',async()=>{
@@ -111,4 +115,36 @@ test('7.24: exact verified Firebase moderator sees and removes a reported respon
   assert.equal((await call('dismiss',items[0].id)).status,200);
   assert.equal((await(await call('list')).json()).reports.length,0);
  }finally{globalThis.fetch=old;r.close()}
+});
+
+test('7.24: AI reporting rejects invalid methods, origins, media types and malformed or oversized bodies without storage',async()=>{
+ const r=rooms();
+ try{
+  const path='/api/ai-report', bad=(body,headers)=>new Request(origin+path,{method:'POST',headers,body});
+  assert.equal((await worker.fetch(request(path),r.env)).status,405);
+  assert.equal((await worker.fetch(bad('{}',{'content-type':'application/json'}),r.env)).status,403);
+  assert.equal((await worker.fetch(bad('{}',{origin,'content-type':'text/plain'}),r.env)).status,403);
+  assert.equal((await worker.fetch(bad('{',{origin,'content-type':'application/json'}),r.env)).status,400);
+  assert.equal((await worker.fetch(bad(' '.repeat(10001),{origin,'content-type':'application/json'}),r.env)).status,413);
+  assert.equal((await worker.fetch(request(path,{id:'fake',reason:'annat',excerpt:'test'}),r.env)).status,400);
+  assert.equal(r.objects.size,0);
+ }finally{r.close()}
+});
+test('7.24: an hour-wide reporting cap stops 31st distinct simulated reporter; duplicates do not spend quota',async()=>{
+ const r=rooms();
+ try{
+  for(let i=0;i<31;i++){
+   const a=(await(await receipt724(Response.json({answer:'Test answer '+i}),r.env)).json()).aiReport;
+   const headers={'cf-connecting-ip':'192.0.2.'+(i+1)};
+   assert.equal((await worker.fetch(request('/api/ai-report',{...a,reason:'annat'},headers),r.env)).status,i<30?200:429);
+   if(i===2)assert.equal((await(await worker.fetch(request('/api/ai-report',{...a,reason:'annat'},headers),r.env)).json()).duplicate,true);
+  }
+  const db=r.objects.get(ROOM724).db;
+  assert.equal(db.prepare('SELECT count(*) n FROM aiReports724').get().n,30);
+ }finally{r.close()}
+});
+test('7.24: AI moderator renders reported excerpts as text, not markup',async()=>{
+ const html=await(await worker.fetch(request('/moderator-ai'))).text();
+ assert.match(html,/pre\.textContent=x\.excerpt/);
+ assert.doesNotMatch(html,/\.innerHTML\s*=/);
 });
