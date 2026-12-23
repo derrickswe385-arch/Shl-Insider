@@ -1,7 +1,9 @@
 // Independent Play candidate. Original 7.24 remains archived; never route Play traffic to it.
 import original,{HockeyForum} from './stability724.js';
 import {PlayNewsDigest,latestDigest,refreshDigest,filterDigest,attribution} from './playNews.js';
+import {shortcutCard713} from './shortcutCards713.js';
 export {HockeyForum,PlayNewsDigest};
+const shortcutPhotoKeys=new Set(['hockey','news','shirt','stats','media','forum','bell','ticket','fire','globe','goal']);
 export const PACKAGE='se.hockeyinsider.app';
 export const VERSION='7.25';
 const clubs={'Färjestad BK':['FBK','farjestadbk.se','fbk1_fbk'],'Brynäs IF':['BIF','brynas.se','bif1_bif'],'Frölunda HC':['FRÖ','frolundahockey.com','fhc1_fhc'],'Luleå HF':['LHF','luleahockey.se','lhf1_lhf'],'Skellefteå AIK':['SKE','skellefteaaik.se','saik1_saik'],'Rögle BK':['RBK','roglebk.se','rbk1_rbk'],'Växjö Lakers HC':['VÄX','vaxjolakers.se','vlh1_vlh'],'Örebro HK':['ÖHK','orebrohockey.se','ohk1_ohk'],'Timrå IK':['TIK','timraik.se','tik1_tik'],'IF Malmö Redhawks':['MIF','malmoredhawks.com','mif1_mif'],'Linköping HC':['LHC','lhc.eu','lhc1_lhc'],'HV 71':['HV71','hv71.se','hv711_hv71'],'Djurgårdens IF':['DIF','difhockey.se','dif1_dif'],'IF Björklöven':['IFB','bjorkloven.com','ifb1_ifb']};
@@ -71,7 +73,9 @@ export function enhancePlay(h,dataApproved=false){
  h=requireReplace(h,'<small>Version 7.25 · Play</small>','<small>Version 7.25 · Play</small><p class="playNote">Fristående hockeyapp · inte officiell</p>');
  h=replaceBlock(h,'function news(){','async function stats(){',client);
  h=replaceBlock(h,'function iceGallery(hero){','async function home(){',`function iceGallery(hero){hero.className='playHero';E('h2','Snacka hockey · '+s.team,hero);E('p','Sök efter aktuella nyheter från flera hockeykällor.',hero);let q=E('input','',hero);q.type='search';q.placeholder='Fråga eller sök efter nyheter…';q.ariaLabel='Sök efter hockeynyheter';let open=()=>{activeQuery=q.value.trim();nav22('Nyheter')};btn(hero,'Sök nyheter',open,true);q.onkeydown=e=>{if(e.key==='Enter')open()}}`);
- h=replaceBlock(h,'function homeShortcuts79(p){','function tonight710(){',`function homeShortcuts79(p){const grid=E('section','',p);grid.className='shortcuts79';grid.ariaLabel='Snabbval';for(const [icon,label,action] of [['◉','Ikväll',()=>nav22('Ikväll')],['▤','Nyheter',()=>nav22('Nyheter')],['♙','Laget',()=>nav22('Laget')],['▥','Statistik',()=>nav22('Statistik')],['▷','Media',()=>nav22('Media')],['☏','Forum',()=>nav22('Forum')],['♧','Bevakningar',()=>nav22('Bevakningar')],['▣','Biljett & shop',()=>nav22('Biljetter')],['◎','Matchsnack',()=>nav22('Skitbraket')],['◈','Outsider',()=>nav22('Outsider')],['⛸','Hockeyspel',()=>scroll79('shoot79')]]){let b=btn(grid,'',action);b.className='playTile';b.ariaLabel=label;E('span',icon,b);E('span',label,b)}}`);
+ // Preserve the original photo-based shortcut bar and its Creative Commons credits.
+ h=requireReplace(h,"E('summary','Fotokällor',credit);","E('summary','Fotokällor',credit);E('p','Arkivbilder för navigering. Ingen officiell anknytning eller rekommendation från avbildade personer, klubbar eller medier.',credit);");
+ h=requireReplace(h,"r.append(document.createTextNode(' · beskuren/skalad till WebP.'));","r.append(document.createTextNode(' · beskuren/skalad till WebP. '));if(a.key!=='outsider')link(r,'Bildfil (samma licens)','/shortcut/713/'+a.key+'.webp');");
  h=replaceBlock(h,'function fans(){','function watchKey14(w)',`function fans(){E('h2',s.team+' · Media',main);let c=card(main);E('h3','Video och poddar',c);text(c,'Spelas hos den ursprungliga plattformen.');link(c,'YouTube ↗','https://www.youtube.com/results?search_query='+encodeURIComponent(s.team+' ishockey'));link(c,'Podcasts på Spotify ↗','https://open.spotify.com/search/'+encodeURIComponent(s.team+' hockey'));playSourceLinks(main)}`);
  h=replaceBlock(h,'function outsider79(){','function brak79(){',`function outsider79(){E('h2','Outsider · svensk hockey i världen',main);let c=card(main);for(let [n,u] of [['NHL','https://www.nhl.com/sv/'],['IIHF','https://www.iihf.com/'],['SHL','https://www.shl.se/']]){link(c,n+' ↗',u)}playSearch(main,'svenska hockeyspelare utomlands')}`);
  h=replaceBlock(h,'function settings(){','function intro(){',`function settings(){E('h2','Bevakningar',main);let c=card(main);text(c,'Lägg till ett ämne. Dina val sparas på denna enhet.');let q=E('input','',c);q.placeholder='Spelare, lag eller ämne';q.ariaLabel='Ämne för bevakning';let list=E('div','',main),values=[];try{values=JSON.parse(localStorage.getItem('play-watches')||'[]')}catch{};if(!Array.isArray(values))values=[];function draw(){clear(list);for(const x of values){let r=card(list);btn(r,x,()=>{activeQuery=x;nav22('Nyheter')});btn(r,'Ta bort',()=>{values=values.filter(y=>y!==x);localStorage.setItem('play-watches',JSON.stringify(values));draw()})}}btn(c,'Spara',()=>{let x=q.value.trim().slice(0,100);if(x&&!values.includes(x)){values.push(x);localStorage.setItem('play-watches',JSON.stringify(values));q.value='';draw()}});draw()}`);
@@ -90,8 +94,7 @@ export function enhancePlay(h,dataApproved=false){
   // API guard rejects data even if a dormant button attempts to fetch it.
   h=h.replaceAll('api(\'games\').then(d=>renderMatches(d,false)).catch(e=>{if(r===rev)fail(match,e)})','');
  }
- // Clear source-credit claims for images not present, and remove old photo shortcut requests.
- h=h.replaceAll('/shortcut/713/','/play-art/');
+ // The original shortcut images are the only photo routes that are restored.
  return h;
 }
 const paused=new Set(['/api/odds','/api/ask','/api/ai-search','/api/digest','/api/news','/api/search','/api/club-archive','/api/podcasts','/api/social','/api/instagram','/api/facebook','/api/telegram','/api/supporters']);
@@ -105,6 +108,7 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(refreshDigest(
  if(p==='/icon.svg'||p==='/icon.png')return icon();
  if(/^\/team\/[a-z0-9_]+\.svg$/i.test(p))return badge(p.slice(6,-4));
  if(/^\/play-art\//.test(p))return icon();
+ const shortcut=p.match(/^\/shortcut\/713\/([a-z]+)\.webp$/);if(shortcut&&shortcutPhotoKeys.has(shortcut[1]))return shortcutCard713(shortcut[1]);
  if(/^\/(?:ice19\/|shortcut\/|hero\.webp)/.test(p))return json({error:'Grafiken väntar på rättighetskontroll.'},404);
  if(p==='/manifest.webmanifest')return json({name:'Hockey Insider',short_name:'Hockey Insider',start_url:'/',display:'standalone',background_color:'#f0f3f7',theme_color:'#132943',icons:[{src:'/icon.svg',sizes:'any',type:'image/svg+xml'}]});
  if(p==='/.well-known/assetlinks.json'){let fp=String(env.ANDROID_RELEASE_CERT_SHA256||'').trim().toUpperCase();return /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(fp)?json([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:PACKAGE,sha256_cert_fingerprints:[fp]}}]):json([],404)}
