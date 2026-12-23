@@ -43,7 +43,7 @@ export async function makeDigest(m,ai){
 // headline-derived original notification are retained; no descriptions, images or article pages.
 export function shlRssMetadata(xml,now=Date.now()){
  const clean=x=>String(x||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');let out=[];
- for(const m of String(xml).matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)){let field=k=>clean(m[1].match(new RegExp('<'+k+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]),date=Date.parse(field('pubDate')),url=safeArticle(field('link')),title=plain(field('title'));if(!url||url.source!=='SHL'||!Number.isFinite(date)||date>now+day||date<now-90*day||!title)continue;
+ for(const m of String(xml).matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)){let field=k=>clean(m[1].match(new RegExp('<'+k+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+k+'>','i'))?.[1]),date=Date.parse(field('pubDate')),url=safeArticle(field('link').trim().replace(/^http:\/\/(www\.)?shl\.se\//i,'https://www.shl.se/')),title=plain(field('title'));if(!url||url.source!=='SHL'||!Number.isFinite(date)||date>now+day||date<now-90*day||!title)continue;
  const seendate=new Date(date).toISOString().replace(/[-:]|\.\d{3}/g,'');const n=normalizeMetadata({url:url.url,title,seendate,language:'Swedish'},now);if(n)out.push({...n,discovery:'SHL RSS',dateType:'published'})
  }return out;
 }
@@ -65,12 +65,12 @@ export class PlayNewsDigest{
  const path=new URL(req.url).pathname;
  if(path==='/sport/refresh'&&req.method==='POST'){if(!this.sportPending)this.sportPending=refreshSportSnapshot(this.storage,this.env).finally(()=>{this.sportPending=null});await this.sportPending;return Response.json({ok:true})}
  if(/^\/sport\/(games|table)$/.test(path)&&req.method==='GET'){let d=await readSportSnapshot(this.storage,path.split('/').pop());return Response.json(d||{error:'Matchdata väntar på anslutning.'},{status:d?200:503})}
- if(path==='/read'&&req.method==='GET'){let d=await this.storage.get('digest');if(!d&&this.env.PLAY_SHL_RSS==='true'){if(!this.pending)this.pending=this.refresh().finally(()=>{this.pending=null});try{await this.pending}catch{}d=await this.storage.get('digest')}return Response.json(d||{items:[],updatedAt:null})}
+ if(path==='/read'&&req.method==='GET'){let d=await this.storage.get('digest');if(!d?.items?.length&&this.env.PLAY_SHL_RSS==='true'){if(!this.pending)this.pending=this.refresh().finally(()=>{this.pending=null});try{await this.pending}catch{}d=await this.storage.get('digest')}return Response.json(d||{items:[],updatedAt:null})}
  if(path!=='/refresh'||req.method!=='POST')return new Response('Not found',{status:404});
  if(!this.pending){this.pending=this.refresh().finally(()=>{this.pending=null})}
  try{await this.pending;return Response.json({ok:true})}catch{return Response.json({ok:false},{status:503})}
  }
- async refresh(){const old=await this.storage.get('digest')||{items:[],updatedAt:null};const attempt=await this.storage.get('newsAttempt');if(Date.now()-Number(attempt||0)<60*60000)return;await this.storage.put('newsAttempt',Date.now());const items=await collectDigest(old.items,this.env);await this.storage.put('digest',{items,updatedAt:new Date().toISOString()})}
+ async refresh(){const old=await this.storage.get('digest')||{items:[],updatedAt:null};const attempt=await this.storage.get('newsAttempt726b');if(Date.now()-Number(attempt||0)<60*60000)return;await this.storage.put('newsAttempt726b',Date.now());const items=await collectDigest(old.items,this.env);await this.storage.put('digest',{items,updatedAt:new Date().toISOString()})}
 }
 function stub(env){return env.PLAY_NEWS?.get(env.PLAY_NEWS.idFromName('global-news'))}
 export async function latestDigest(env){try{let s=stub(env);if(s){const r=await s.fetch('https://news.internal/read');if(r.ok)return await r.json()}}catch{}return {items:[],updatedAt:null}}
