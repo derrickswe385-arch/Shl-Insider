@@ -993,20 +993,28 @@ test('Drift: verifieringsmejl kan misslyckas efter ett lyckat konto; användaren
  }finally{globalThis.fetch=old}
 });
 
-test('Drift: medlemskap visar nätverksfel, kan göra om kontrollen och ignorerar en inaktuell session',async()=>{
+test('Drift: medlemskap återhämtar nätverksfel och serialiserar sessioner före in- och utloggning',async()=>{
  const h=await (await worker.fetch(req('/'))).text(),js=h.match(/<script>([\s\S]*?)<\/script>/)[1];
- let start=js.indexOf('let account712='),end=js.indexOf('function accountPage712(',start),respond;
- const context={AbortSignal,Date,JSON,fetch:()=>new Promise(resolve=>{respond=resolve})};
- const f=new Script(js.slice(start,end)+';({syncAccount712,accountRequest712,info:()=>({account712,accountError712})})').runInNewContext(context);
- let loading=f.syncAccount712();respond(new Response('bad response',{status:503}));await loading;
+ const start=js.indexOf('let account712='),end=js.indexOf('function accountPage712(',start),requests=[];let cookie='';
+ const context={AbortSignal,Date,JSON,fetch:(_,options)=>new Promise(resolve=>{const action=JSON.parse(options.body).action;requests.push({action,respond:(body,newCookie)=>{if(newCookie!==undefined)cookie=newCookie;resolve(body)}})})};
+ const f=new Script(js.slice(start,end)+';({syncAccount712,accountRequest712,info:()=>({account712,accountError712}),apply:d=>account712=d})').runInNewContext(context);
+ const tick=()=>new Promise(r=>setImmediate(r));
+ let loading=f.syncAccount712();await tick();requests.shift().respond(new Response('bad response',{status:503}));await loading;
  assert.match(f.info().accountError712,/svarar inte/);assert.equal(f.info().account712.available,false);
- loading=f.syncAccount712();respond(Response.json({available:true,signedIn:false,pilot:true}));await loading;
+ loading=f.syncAccount712();await tick();requests.shift().respond(Response.json({available:true,signedIn:false,pilot:true}));await loading;
  assert.equal(f.info().accountError712,'');assert.equal(f.info().account712.pilot,true);
- loading=f.syncAccount712();const late=respond;
- const login=f.accountRequest712('login',{email:'test@example.test',password:'fake-password'});
- respond(Response.json({available:true,signedIn:true,email:'test@example.test'}));await login;
- late(Response.json({available:false,signedIn:false}));await loading;
- assert.equal(f.info().account712.available,true);assert.equal(f.info().accountError712,'');
+ loading=f.syncAccount712();await tick();const login=f.accountRequest712('login',{email:'test@example.test',password:'fake-password'});await tick();
+ assert.deepEqual(requests.map(r=>r.action),['session']);
+ requests.shift().respond(Response.json({available:true,signedIn:false}),'');await loading;await tick();
+ assert.deepEqual(requests.map(r=>r.action),['login']);
+ requests.shift().respond(Response.json({available:true,signedIn:true,email:'test@example.test'}),'token-new');f.apply(await login);
+ assert.equal(f.info().account712.signedIn,true);assert.equal(cookie,'token-new');
+ loading=f.syncAccount712();await tick();const logout=f.accountRequest712('logout');await tick();
+ assert.deepEqual(requests.map(r=>r.action),['session']);
+ requests.shift().respond(Response.json({available:true,signedIn:true,email:'test@example.test'}),'token-refreshed');await loading;await tick();
+ assert.deepEqual(requests.map(r=>r.action),['logout']);
+ requests.shift().respond(Response.json({available:true,signedIn:false}),'');f.apply(await logout);
+ assert.equal(cookie,'');assert.equal(f.info().account712.signedIn,false);assert.equal(f.info().accountError712,'');
  assert.match(js,/Kontrollerar medlemskap…/);assert.match(js,/Kontot är tillfälligt otillgängligt/);assert.match(js,/email.value=emailDraft/);
 });
 
