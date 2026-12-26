@@ -52,3 +52,9 @@ test('match room route passes trusted source phase to existing forum and ignores
  assert.equal(r.status,200,await r.clone().text());const p=payloads.find(x=>x.team==='Färjestad BK').payload;
  assert.equal(p.afterMatch79.id,'1110112');assert.equal(p.afterMatch79.phase,'break');assert.equal(p.afterMatch79.breakUntil,now+25000);
 });
+
+test('raw Swedish HTML entities are decoded before comparing club identity',()=>{
+ const raw=daily().replaceAll('Färjestad','F&#228;rjestad').replaceAll('Björklöven','Bj&#xF6;rkl&ouml;ven');
+ assert.deepEqual(parseDaily738(raw,'2026-12-26',clubs),[game]);
+ assert.equal(parseReport738(report().replace('Färjestad','F&#228;rjestad').replace('Björklöven','Bj&ouml;rkl&#246;ven'),game,now).phase,'break');
+});

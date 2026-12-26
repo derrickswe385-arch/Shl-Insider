@@ -5,7 +5,8 @@ const source='https://stats.swehockey.se';
 const hour=3600000;
 const dayfmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'});
 const localDay=t=>dayfmt.format(new Date(t));
-const text=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;|\u00a0/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+const entities={nbsp:' ',amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",auml:'ä',ouml:'ö',aring:'å',Auml:'Ä',Ouml:'Ö',Aring:'Å',ndash:'–',mdash:'—'};
+const text=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/&#(x[0-9a-f]+|[0-9]+);/gi,(_,v)=>{const n=v[0].toLowerCase()==='x'?parseInt(v.slice(1),16):+v;return n>0&&n<=0x10ffff?String.fromCodePoint(n):''}).replace(/&([A-Za-z]+);/g,(whole,k)=>entities[k]??whole).replace(/\s+/g,' ').trim();
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const idOK=id=>/^\d{7}$/.test(id||'');
 const teamPair=(home,away)=>home+' - '+away;
@@ -13,16 +14,17 @@ const dateStamp=(day,time)=>{try{return Date.parse(localIso(day,time))}catch{ret
 const matchUrl=id=>source+'/Game/Events/'+id;
 export function parseDaily738(html,day,clubs){
  if(!new RegExp('Games By Date[\\s\\S]{0,800}'+day).test(html))throw Error('Fel matchdag');
- const games=[];let league=false;
+ const games=[];let league=false,sawLeague=false;
  for(const {1:row} of html.matchAll(/<tr\b[^>]*>((?:(?!<tr\b)[\s\S])*?)<\/tr>/gi)){
   const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>text(m[1]));
-  if(cells.length===1){league=/\/ScheduleAndResults\/Overview\/20961\b/.test(row)&&cells[0]==='SHL';continue}
+  if(cells.length===1){league=/\/ScheduleAndResults\/Overview\/20961\b/.test(row)&&cells[0]==='SHL';sawLeague||=league;continue}
   if(!league||cells.length<3||!/^\d{2}:\d{2}$/.test(cells[0]))continue;
   const [home,away]=cells[1].split(' - '),id=row.match(/\/Game\/Events\/(\d{7})\b/)?.[1],t=dateStamp(day,cells[0]);
   if(!Object.hasOwn(clubs,home)||!Object.hasOwn(clubs,away)||home===away||!idOK(id)||!Number.isFinite(t))continue;
   const score=cells[2].match(/^(\d+)\s*-\s*(\d+)$/);
   games.push({matchId:id,id,date:new Date(t).toISOString(),home:{id:clubs[home][0],name:home},away:{id:clubs[away][0],name:away},hs:score?+score[1]:null,as:score?+score[2]:null});
  }
+ if(sawLeague&&!games.length)throw Error('SHL-matchrader kunde inte läsas');
  return [...new Map(games.map(g=>[g.matchId,g])).values()];
 }
 export function parseReport738(html,g,now=Date.now()){
