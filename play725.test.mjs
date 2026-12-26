@@ -5,7 +5,7 @@ import app,{safeURL,linkItems,LICENSED_ARTICLES,PACKAGE} from './play725.js';
 import {shortcutCard713} from './shortcutCards713.js';
 const req=(path,opts)=>new Request('https://candidate.example'+path,opts);
 test('Play candidate uses distinct branding, new news layout and no external logo requests',async()=>{
- for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.36.2/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
+ for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.37.0/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
 });
 test('Protected old endpoints reject before network access',async()=>{for(const path of ['/api/odds','/api/ai-search','/api/news?feed=shl','/api/search?q=abc','/api/club-archive','/api/lines','/api/squad'])assert.equal((await app.fetch(req(path))).status,403,path);for(const path of ['/ice19/50.webp','/shortcut/712/news.webp','/shortcut/713/unknown.webp'])assert.equal((await app.fetch(req(path))).status,404)});
 test('No permission defaults to directory, no copied headlines or fulltext',async()=>{let r=await app.fetch(req('/api/magazine?team=F%C3%A4rjestad%20BK'));let d=await r.json();assert.equal(d.approved,0);assert.deepEqual(d.items,[]);assert.ok(d.links.some(x=>x.name==='Färjestad BK'));assert.equal(LICENSED_ARTICLES.length,0);});
@@ -106,4 +106,33 @@ test('7.36.2 explicitly other-team injury headlines are excluded, historical Ör
  const hits=rankChatNews735([rival,...verifiedChatFacts736],question,now);assert.equal(hits.length,3);assert.ok(!hits.some(a=>a.url===rival.url));
  const context=chatSources735(question,hits,null,null,null,now);assert.ok(context.list.some(x=>x.evidence.includes('19 december')&&x.evidence.includes('Filip Berglund')&&x.evidence.includes('William Wikman')));
  assert.equal(rankChatNews735(verifiedChatFacts736,question,now+60*86400000).length,0);
+});
+
+test('7.37 bounded media recovery never marks a failed feed connected, retains last success for a limited time',async()=>{
+ const {mediaSnapshot737}=await import('./playReliability737.js');
+ const t=Date.parse('2026-12-26T01:00:00Z'),team='Test social 737',item={source:'Instagram',url:'https://www.instagram.com/p/abc/',date:new Date(t).toISOString()};
+ let calls=0;
+ const connected=async()=>{calls++;return {items:[item],connected:true,sources:[{label:'Instagram',configured:true,count:1},{label:'Facebook',configured:false,count:0}]}};
+ const failed=async()=>{calls++;return {items:[],connected:false,sources:[{label:'Instagram',configured:null,count:0},{label:'Facebook',configured:false,count:0}]}};
+ let d=await mediaSnapshot737('social',team,connected,t,null);assert.equal(d.items.length,1);assert.equal(d.sources[0].stale,false);
+ await mediaSnapshot737('social',team,failed,t+60000,null);assert.equal(calls,1);
+ d=await mediaSnapshot737('social',team,failed,t+16*60000,null);assert.equal(d.connected,false);assert.equal(d.sources[0].configured,null);assert.equal(d.sources[0].stale,true);assert.equal(d.sources[1].configured,false);assert.equal(d.items.length,1);assert.equal(d.sources[0].updatedAt,new Date(t).toISOString());
+ d=await mediaSnapshot737('social',team,failed,t+25*3600000,null);assert.equal(d.items.length,0);assert.equal(d.sources[0].stale,false);
+});
+test('7.37 podcast success is cached, failure preserves its true timestamp and later recovers',async()=>{
+ const {mediaSnapshot737}=await import('./playReliability737.js');
+ let count=0,t=Date.parse('2026-12-26T01:00:00Z'),team='Test podcast 737';
+ const good=async()=>{count++;return {items:[{url:'https://example.test/episode',ts:t}],partial:false}};
+ const bad=async()=>{count++;throw Error('offline')};
+ let d=await mediaSnapshot737('podcasts',team,good,t,null);assert.equal(d.updatedAt,new Date(t).toISOString());
+ await mediaSnapshot737('podcasts',team,bad,t+60000,null);assert.equal(count,1);
+ d=await mediaSnapshot737('podcasts',team,bad,t+16*60000,null);assert.equal(d.items.length,1);assert.equal(d.stale,true);assert.equal(d.partial,true);assert.equal(d.updatedAt,new Date(t).toISOString());
+ await mediaSnapshot737('podcasts',team,bad,t+17*60000,null);assert.equal(count,2);
+ d=await mediaSnapshot737('podcasts',team,good,t+20*60000,null);assert.equal(d.partial,false);assert.equal(d.stale,undefined);assert.equal(d.updatedAt,new Date(t+20*60000).toISOString());
+});
+test('7.37 compact chooser and password reveal are Play-only, remain masked by default and reset before submission',async()=>{
+ let h=await (await app.fetch(req('/'),{PLAY_TELEGRAM_ENABLED:'true'})).text();
+ assert.ok(h.includes("select.dispatchEvent(new Event('change',{bubbles:true}))"));
+ assert.ok(h.includes("initTeam737();"));assert.ok(h.includes("password.type='password'"));assert.ok(h.includes("toggle.type='button'"));assert.ok(h.includes("password.value='';hidePassword737()"));assert.ok(h.includes("Uppdatera poddar"));
+ new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);
 });
