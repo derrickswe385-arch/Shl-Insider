@@ -83,7 +83,8 @@ function initTeam737(){
  const trigger=E('button','',select.parentElement);trigger.id='teamButton737';trigger.type='button';trigger.setAttribute('aria-label','Välj favoritlag');trigger.setAttribute('aria-haspopup','dialog');E('span',s.team,trigger);E('span','⌄',trigger).ariaHidden='true';
  trigger.onclick=()=>teamChooser737();select.addEventListener('change',()=>trigger.querySelector('span').textContent=s.team);
  let selected=false;try{selected=localStorage.getItem('hockeysurrTeamChosen737')==='1'}catch{}
- if(!selected)teamChooser737(true);else if(!matchMedia('(prefers-reduced-motion: reduce)').matches)highlight9();
+ const finish=()=>{if(!selected)teamChooser737(true)};
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();else intro(finish);
 }
 `;
 const password737=String.raw`
@@ -98,7 +99,8 @@ function passwordToggle737(password){
 export function enhance737(h){
  const replace=(from,to)=>{if(!h.includes(from))throw Error('7.37: saknar markör '+from);h=h.replace(from,to)};
  replace('</style><header>',styles737+'</style><header>');
- replace('function intro(){',chooser737+'\nfunction intro(){');
+ replace('function intro(){',chooser737+'\nfunction intro(onFinish){');
+ replace('if(overlay.isConnected){overlay.remove();highlight9()}','if(overlay.isConnected){overlay.remove();highlight9();onFinish?.()}');
  replace("if(!matchMedia('(prefers-reduced-motion: reduce)').matches)intro();",'initTeam737();');
  replace('let account712={',password737+'\nlet account712={');
  replace("passwordLabel.hidden=mode==='reset';","passwordLabel.hidden=mode==='reset';const hidePassword737=mode==='reset'?()=>{}:passwordToggle737(password);");
