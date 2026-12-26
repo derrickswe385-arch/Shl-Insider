@@ -63,11 +63,23 @@ const authFailure=e=>{
  if(['EMAIL_EXISTS','INVALID_LOGIN_CREDENTIALS','INVALID_PASSWORD','EMAIL_NOT_FOUND','USER_DISABLED','INVALID_EMAIL'].includes(e.code))return response({error:'Kunde inte fortsätta. Kontrollera e-post och lösenord. Om du redan skapat ett konto: logga in, återställ lösenordet eller välj Skicka verifieringsmejl igen.'},400);
  return response({error:'Kontot kunde inte uppdateras. Försök igen.'},400);
 };
+// Enforce the byte limit before buffering a request, even with no Content-Length.
+async function readAccountBody712(req,max=4096){
+ if(Number(req.headers.get('content-length'))>max)throw new RangeError('Body limit');
+ const reader=req.body?.getReader();if(!reader)return '';
+ let size=0,raw='';const decoder=new TextDecoder('utf-8',{fatal:true});
+ try{
+  for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
+   if(size>max){try{await reader.cancel()}catch{}throw new RangeError('Body limit')}
+   raw+=decoder.decode(value,{stream:true});
+  }
+  return raw+decoder.decode();
+ }finally{reader.releaseLock()}
+}
 export async function handleAccount712(req,env,purge){
  if(req.method!=='POST')return response({error:'Endast POST.'},405);
  if(req.headers.get('origin')!==new URL(req.url).origin||!req.headers.get('content-type')?.startsWith('application/json'))return response({error:'Ogiltig begäran.'},403);
- if(Number(req.headers.get('content-length'))>4096)return response({error:'För lång begäran.'},413);
- let p;try{const raw=await req.text();if(raw.length>4096)return response({error:'För lång begäran.'},413);p=JSON.parse(raw)}catch{return response({error:'Ogiltig begäran.'},400)}
+ let p;try{p=JSON.parse(await readAccountBody712(req))}catch(e){return e instanceof RangeError?response({error:'För lång begäran.'},413):response({error:'Ogiltig begäran.'},400)}
  if(!p||!['session','logout','login','signup','reset','resend','delete','forumProfile'].includes(p.action))return response({error:'Okänd åtgärd.'},400);
  if(!accountConfigured712(env))return response({available:false,signedIn:false});
  const accountState=(signedIn=false,extra={})=>state(signedIn,{...(!public712(env)?{pilot:true}:{}),...extra});
