@@ -5,7 +5,7 @@ import app,{safeURL,linkItems,LICENSED_ARTICLES,PACKAGE} from './play725.js';
 import {shortcutCard713} from './shortcutCards713.js';
 const req=(path,opts)=>new Request('https://candidate.example'+path,opts);
 test('Play candidate uses distinct branding, new news layout and no external logo requests',async()=>{
- for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.37.0/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
+ for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.37.1/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
 });
 test('Protected old endpoints reject before network access',async()=>{for(const path of ['/api/odds','/api/ai-search','/api/news?feed=shl','/api/search?q=abc','/api/club-archive','/api/lines','/api/squad'])assert.equal((await app.fetch(req(path))).status,403,path);for(const path of ['/ice19/50.webp','/shortcut/712/news.webp','/shortcut/713/unknown.webp'])assert.equal((await app.fetch(req(path))).status,404)});
 test('No permission defaults to directory, no copied headlines or fulltext',async()=>{let r=await app.fetch(req('/api/magazine?team=F%C3%A4rjestad%20BK'));let d=await r.json();assert.equal(d.approved,0);assert.deepEqual(d.items,[]);assert.ok(d.links.some(x=>x.name==='Färjestad BK'));assert.equal(LICENSED_ARTICLES.length,0);});
@@ -135,4 +135,58 @@ test('7.37 compact chooser and password reveal are Play-only, remain masked by d
  assert.ok(h.includes("select.dispatchEvent(new Event('change',{bubbles:true}))"));
  assert.ok(h.includes("initTeam737();"));assert.ok(h.includes("password.type='password'"));assert.ok(h.includes("toggle.type='button'"));assert.ok(h.includes("password.value='';hidePassword737()"));assert.ok(h.includes("Uppdatera poddar"));
  new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);
+});
+test('7.37.1 intro resumes before the one-tap initial team picker; skip and timeout finish only once',async()=>{
+ const h=await (await app.fetch(req('/'))).text();
+ const start=h.indexOf('function initTeam737(){'),end=h.indexOf('let scheduled=null',start);
+ assert.ok(start>=0&&end>start);
+ for(const [selected,reduced,expected] of [[false,false,['intro','highlight','picker']],[true,false,['intro','highlight']],[false,true,['picker']],[true,true,[]]]){
+  const events=[];let skip,timeout;
+  const select={parentElement:{},addEventListener(){}};
+  const context={s:{team:'Färjestad BK'},$:()=>select,localStorage:{getItem:()=>selected?'1':null},matchMedia:()=>({matches:reduced}),
+   E:(tag,text,parent)=>{if(tag==='div'&&parent===context.document.body)events.push('intro');return {setAttribute(){},style:{},isConnected:true,remove(){this.isConnected=false}}},
+   document:{body:{}},CLUBS:{'Färjestad BK':['FBK','','fbk']},years:()=>51,
+   btn:(_,label,action)=>{if(label==='Hoppa över')skip=action},setTimeout:action=>{timeout=action},highlight9:()=>events.push('highlight'),teamChooser737:first=>{assert.equal(first,true);events.push('picker')}};
+  vm.runInNewContext(h.slice(start,end)+';initTeam737()',context);
+  assert.equal(select.hidden,true);
+  if(!reduced){assert.deepEqual(events,['intro']);skip();timeout()}
+  assert.deepEqual(events,expected);
+ }
+});
+test('7.37.1 beta: both verified pilot accounts work with the real forum storage implementation, public registration stays closed',async()=>{
+ const {HockeyForum}=await import('./play725.js'),{DatabaseSync}=await import('node:sqlite');
+ const project='insider-test',emails=['one@example.test','two@example.test'],rooms=new Map(),tokens=new Map(),previous=globalThis.fetch;
+ let serial=0;
+ const env={FIREBASE_API_KEY:'fake-test-key-123456789',FIREBASE_PROJECT_ID:project,FIREBASE_PILOT_EMAIL:emails[0],FIREBASE_PILOT_EMAIL_SECOND:emails[1],FORUM:{idFromName:t=>t,get:t=>{
+  if(!rooms.has(t)){const db=new DatabaseSync(':memory:'),room=new HockeyForum({storage:{sql:{exec(q,...args){if(q.startsWith('CREATE'))return db.exec(q);return {toArray:()=>db.prepare(q).all(...args)}}}}});rooms.set(t,{db,fetch:(u,o)=>room.fetch(new Request(u,o))})}
+  return rooms.get(t)
+ }}};
+ globalThis.fetch=async (url,options)=>{
+  const path=String(url).split('?')[0],body=JSON.parse(options.body);
+  if(path.endsWith(':signInWithPassword')){
+   assert.ok(emails.includes(body.email));const localId='uid-'+emails.indexOf(body.email);
+   const idToken=['e30',Buffer.from(JSON.stringify({aud:project,iss:'https://securetoken.google.com/'+project,sub:localId,exp:Math.floor(Date.now()/1000)+3600,serial:++serial})).toString('base64url'),'test'].join('.');
+   tokens.set(idToken,{localId,email:body.email,emailVerified:true});return Response.json({idToken,refreshToken:'fake-refresh-'+serial});
+  }
+  if(path.endsWith(':lookup'))return Response.json({users:[tokens.get(body.idToken)]});
+  throw Error('Unexpected mocked provider call');
+ };
+ const post=(path,body,cookie='')=>app.fetch(req(path,{method:'POST',headers:{origin:'https://candidate.example','content-type':'application/json',cookie,'CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify(body)}),env);
+ const cookie=r=>r.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');
+ const login=email=>post('/api/account',{action:'login',email,password:'fake-password-123'});
+ try{
+  let status=await(await app.fetch(req('/api/health'),env)).json();assert.equal(status.accountMode,'pilot');assert.equal(status.forumConfigured,true);
+  assert.deepEqual(await(await post('/api/account',{action:'session'})).json(),{available:true,signedIn:false,pilot:true});
+  assert.equal((await post('/api/account',{action:'signup',email:'outsider@example.test',password:'fake-password-123'})).status,403);assert.equal(serial,0);
+  const a=await login(emails[0]),b=await login(emails[1]),a2=await login(emails[0]);assert.equal(a.status,200);assert.equal(b.status,200);assert.equal(a2.status,200);
+  assert.notEqual(cookie(a),cookie(a2));assert.equal((await a.json()).moderator,undefined);assert.equal((await b.json()).moderator,undefined);
+  const save=await post('/api/account',{action:'forumProfile',expectedEmail:emails[0],nick:'Testprofil',rulesVersion:'2026-12-22b'},cookie(a));assert.equal(save.status,200);
+  assert.equal((await(await post('/api/account',{action:'forumProfile',expectedEmail:emails[0]},cookie(a2))).json()).nick,'Testprofil');
+  assert.equal((await(await post('/api/account',{action:'forumProfile',expectedEmail:emails[1]},cookie(b))).json()).nick,'');
+  assert.equal((await post('/api/forum?team=F%C3%A4rjestad%20BK',{action:'post',nick:'ignored',body:'Testinlägg',rulesVersion:'2026-12-22b'},cookie(a))).status,200);
+  const forum=c=>app.fetch(req('/api/forum?team=F%C3%A4rjestad%20BK',{headers:{cookie:c}}),env);
+  assert.equal((await(await forum(cookie(a2))).json()).posts[0].mine,1);
+  assert.equal((await(await forum(cookie(b))).json()).posts[0].mine,0);
+  assert.ok((await post('/api/account',{action:'logout'},cookie(a))).headers.getSetCookie().every(x=>x.includes('Max-Age=0')));
+ }finally{globalThis.fetch=previous;for(const {db} of rooms.values())db.close()}
 });
