@@ -100,15 +100,23 @@ const outsider712=String.raw`function outsider79(){
 `;
 const accountClient712=String.raw`
 let account712={available:false,signedIn:false},accountBusy712=null,lastAccount712=0,accountError712='',accountRevision712=0;
-async function accountRequest712(action,fields={}){
+// A stale session response can set HttpOnly cookies even when its UI state is ignored.
+// Serialize account requests, also across tabs when the browser supports Web Locks.
+let accountQueue712=Promise.resolve();
+function accountRequest712(action,fields={}){
  if(action!=='session')accountRevision712++;
- let res,data;
- try{res=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout(20000)});data=await res.json()}
- catch{throw Error('Inloggningstjänsten svarar inte just nu. Försök igen.')}
- if(!res.ok)throw Error(data.error||'Kontot kunde inte uppdateras.');
- if(typeof data.available!=='boolean'||typeof data.signedIn!=='boolean')throw Error('Inloggningstjänsten gav ett oväntat svar. Försök igen.');
- if(action!=='session'){accountRevision712++;lastAccount712=Date.now();accountError712=''}
- return data
+ const send=async()=>{
+  let res,data;
+  try{res=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout(20000)});data=await res.json()}
+  catch{throw Error('Inloggningstjänsten svarar inte just nu. Försök igen.')}
+  if(!res.ok)throw Error(data.error||'Kontot kunde inte uppdateras.');
+  if(typeof data.available!=='boolean'||typeof data.signedIn!=='boolean')throw Error('Inloggningstjänsten gav ett oväntat svar. Försök igen.');
+  if(action!=='session'){accountRevision712++;lastAccount712=Date.now();accountError712=''}
+  return data
+ };
+ const task=accountQueue712.then(()=>typeof navigator!=='undefined'&&typeof navigator.locks?.request==='function'?navigator.locks.request('hockeysurr-account-session',send):send());
+ accountQueue712=task.then(()=>{},()=>{});
+ return task;
 }
 async function syncAccount712(){
  if(accountBusy712)return accountBusy712;

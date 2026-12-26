@@ -104,3 +104,59 @@ test('Sluten beta: 40 samtidiga verifierade konton får egna sessioner utan att 
   assert.equal((await login(emails[0],{...env,FIREBASE_BETA_EMAILS:'invalid'})).status,200);
  }finally{globalThis.fetch=old}
 });
+
+test('Account request limit: rejects oversize streamed and UTF-8 data before contacting Firebase',async()=>{
+ const {handleAccount712}=await import('./auth712.js');
+ const env={FIREBASE_API_KEY:'fake-test-key-123456789',FIREBASE_PROJECT_ID:'insider-test',FIREBASE_PILOT_EMAIL:'tester@example.test',FORUM:{get(){throw Error('must not access storage')}}};
+ const old=globalThis.fetch;globalThis.fetch=async()=>{throw Error('must not contact provider')};
+ const headers={origin:'https://example.test','content-type':'application/json'};
+ const encode=new TextEncoder();let cancelled=false,pulls=0;
+ const stream=new ReadableStream({pull(controller){pulls++;controller.enqueue(encode.encode('x'.repeat(2048)))},cancel(){cancelled=true}});
+ try{
+  const r=await handleAccount712(new Request('https://example.test/api/account',{method:'POST',headers,body:stream,duplex:'half'}),env,async()=>{});
+  assert.equal(r.status,413);assert.equal(cancelled,true);assert.ok(pulls<=4);
+  const body=JSON.stringify({action:'session',padding:'å'.repeat(2200)});
+  assert.ok(body.length<4096);assert.ok(encode.encode(body).length>4096);
+  assert.equal((await handleAccount712(new Request('https://example.test/api/account',{method:'POST',headers,body}),env,async()=>{})).status,413);
+  const valid=await handleAccount712(new Request('https://example.test/api/account',{method:'POST',headers,body:JSON.stringify({action:'session'})}),env,async()=>{});
+  assert.equal(valid.status,200);assert.equal((await valid.json()).signedIn,false);
+ }finally{globalThis.fetch=old}
+});
+
+test('Closed beta: 50 isolated accounts use the real SQLite rate limiter; shared IP, email and mail quotas stay enforced',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const {HockeyForum}=await import('./play725.js');
+ const {identity712}=await import('./auth712.js');
+ const app=(await import('./play725.js')).default;
+ const db=new DatabaseSync(':memory:'),sql={exec(q,...args){if(q.startsWith('CREATE')){db.exec(q);return {toArray:()=>[]}}return {toArray:()=>db.prepare(q).all(...args)}}};
+ const room=new HockeyForum({storage:{sql}});
+ const project='hockeysurr-qa',emails=Array.from({length:50},(_,i)=>'tester'+i+'@example.test');
+ const byMail=new Map(emails.map((email,i)=>[email,{localId:'uid-'+i,email,emailVerified:true}]));
+ const tokens=new Map();let calls=0,nonce=0;
+ const env={FORUM:{idFromName:t=>t,get:t=>({fetch:(u,o)=>room.fetch(new Request(u,o))})},FIREBASE_API_KEY:'fake-test-key-123456789',FIREBASE_PROJECT_ID:project,FIREBASE_PILOT_EMAIL:emails[0],FIREBASE_PILOT_EMAIL_SECOND:emails[1],FIREBASE_BETA_EMAILS:emails.slice(2).join(',')};
+ const old=globalThis.fetch,now=Date.now,clock=now();Date.now=()=>clock;
+ globalThis.fetch=async (u,o)=>{
+  const path=String(u).split('?')[0],body=JSON.parse(o.body);calls++;
+  if(path.endsWith(':signInWithPassword')){const user=byMail.get(body.email);assert.ok(user);const token=['e30',Buffer.from(JSON.stringify({aud:project,iss:'https://securetoken.google.com/'+project,sub:user.localId,exp:clock/1000+3600,nonce:++nonce})).toString('base64url'),'test'].join('.');tokens.set(token,user);return Response.json({idToken:token,refreshToken:'fake-refresh-'+nonce})}
+  if(path.endsWith(':lookup'))return Response.json({users:[tokens.get(body.idToken)]});
+  if(path.endsWith(':sendOobCode'))return Response.json({});
+  throw Error('Unexpected mocked provider call');
+ };
+ const call=(action,email,ip,cookie='')=>app.fetch(new Request('https://example.test/api/account',{method:'POST',headers:{origin:'https://example.test','content-type':'application/json','CF-Connecting-IP':ip,cookie},body:JSON.stringify({action,email,password:'fake-test-password'})}),env);
+ const cookie=r=>r.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');
+ try{
+  const responses=await Promise.all(emails.map((email,i)=>call('login',email,'192.0.2.'+(i+1))));
+  assert.equal(responses.filter(r=>r.status===200).length,50);
+  const distinct=await Promise.all(responses.map(async(r,i)=>{assert.equal((await r.json()).email,emails[i]);return identity712(new Request('https://example.test/api/forum',{headers:{cookie:cookie(r)}}),env)}));
+  assert.equal(new Set(distinct.map(u=>u.key)).size,50);
+  const before=calls;assert.equal((await call('login','outsider@example.test','192.0.2.100')).status,403);assert.equal(calls,before);
+  // Shared addresses have their own intentionally unchanged 30-request safety limit.
+  const shared=await Promise.all(emails.slice(0,31).map(email=>call('login',email,'198.51.100.1')));
+  assert.equal(shared.filter(r=>r.status===200).length,30);assert.equal(shared.filter(r=>r.status===429).length,1);
+  // Repeated mail actions stay below the per-address and mail-specific limits.
+  const mail=emails[49];for(let i=0;i<3;i++)assert.equal((await call('resend',mail,'203.0.113.1')).status,200);
+  assert.equal((await call('resend',mail,'203.0.113.1')).status,429);
+  for(let i=0;i<3;i++)assert.equal((await call('login',mail,'203.0.113.2')).status,200);
+  assert.equal((await call('login',mail,'203.0.113.2')).status,429);
+ }finally{globalThis.fetch=old;Date.now=now;db.close()}
+});
