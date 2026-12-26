@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test.mjs launch-security.test.mjs stability724.test.mjs play725.test.mjs playNews.test.mjs playSport.test.mjs playExtras.test.mjs",
+    "test": "node --test test.mjs launch-security.test.mjs stability724.test.mjs play725.test.mjs playNews.test.mjs playSport.test.mjs playExtras.test.mjs playLive738.test.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
