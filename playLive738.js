@@ -27,6 +27,35 @@ export function parseDaily738(html,day,clubs){
  if(sawLeague&&!games.length)throw Error('SHL-matchrader kunde inte läsas');
  return [...new Map(games.map(g=>[g.matchId,g])).values()];
 }
+const seconds739=t=>{const m=String(t||'').match(/^(\d{1,2}):([0-5]\d)$/);return m?+m[1]*60+ +m[2]:null};
+export function events739(html,g){
+ const teams=new Set([g.home.id,g.away.id]),rows=[];let period=null;
+ for(const {1:row} of html.matchAll(/<tr\b[^>]*>((?:(?!<tr\b)[\s\S])*?)<\/tr>/gi)){
+  const heading=text(row.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1]);
+  if(heading){period=Number(heading.match(/^([1-3])(?:st|nd|rd) period$/i)?.[1])||(/^Overtime$/i.test(heading)?4:null);continue}
+  if(!period)continue;
+  const raw=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>m[1]);
+  if(raw.length!==5)continue;
+  const [clock,action,team,player,detail]=raw.map(text),at=seconds739(clock);
+  if(at===null||!teams.has(team))continue;
+  const goal=action.match(/^(\d+)\s*-\s*(\d+)\s*\(([A-Z0-9]+)\)$/i);
+  const penalty=action.match(/^(2|4|5|10|20|25) min$/i);
+  const interval=detail.match(/\((\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\)/);
+  const name=text(raw[3].split(/<span\b/i)[0]).replace(/^\d+\.\s*/,'').slice(0,100);
+  if(goal)rows.push({kind:'goal',period,clock,team,player:name,hs:+goal[1],as:+goal[2],strength:goal[3]});
+  else if(penalty)rows.push({kind:'penalty',period,clock,team,player:name,minutes:+penalty[1],reason:detail.split('(')[0].trim().slice(0,100),start:interval?.[1]||null,end:interval?.[2]||null});
+  else if(/^(?:Time[ -]?out|Game interrupted|Play stopped)$/i.test(action))rows.push({kind:'stoppage',period,clock,team,player:name});
+ }
+ return rows.sort((a,b)=>seconds739(b.clock)-seconds739(a.clock)).slice(0,80)
+}
+export function advantage739(events,period,clock){
+ const at=seconds739(clock);if(at===null||!period||period>3||at<(period-1)*1200||at>period*1200)return null;
+ const penalties=events.filter(e=>e.kind==='penalty'&&[2,4,5].includes(e.minutes));
+ // Do not infer simultaneous/offsetting penalties, unknown duration or ambiguous strength.
+ if(penalties.some(e=>seconds739(e.clock)<=at&&at-seconds739(e.clock)<e.minutes*60&&(!e.start||!e.end)))return null;
+ const active=penalties.filter(e=>{const start=seconds739(e.start),end=seconds739(e.end);return start!==null&&end!==null&&start<=at&&at<end});
+ return active.length===1?{penalized:active[0].team,until:active[0].end}:null;
+}
 export function parseReport738(html,g,now=Date.now()){
  const h2=[...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)].map(m=>text(m[1]));
  if(!h2.includes(teamPair(g.home.name,g.away.name))||!/<h3\b[^>]*>\s*SHL\s*<\/h3>/i.test(html))throw Error('Fel matchrapport');
@@ -36,13 +65,14 @@ export function parseReport738(html,g,now=Date.now()){
  const result=lines[0]?.match(/^(\d+)\s*-\s*(\d+)$/);
  const stamp=h2.map(x=>x.match(/^Last update:\s*(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}):(\d{2})$/i)).find(Boolean);
  const at=stamp?dateStamp(stamp[1],stamp[2])+1000*Number(stamp[3]):NaN;
- const base={matchId:g.matchId,hs:null,as:null,phase:'unknown',period:null,clock:null,reportedAt:Number.isFinite(at)?new Date(at).toISOString():null,sourceUrl:matchUrl(g.matchId)};
+ const base={matchId:g.matchId,hs:null,as:null,phase:'unknown',period:null,clock:null,reportedAt:Number.isFinite(at)?new Date(at).toISOString():null,sourceUrl:matchUrl(g.matchId),events:[],advantage:null};
  if(!result||!Number.isFinite(at)||at<Date.parse(g.date)||at>now+30000)return base;
  let phase='unknown',period=null,clock=null;
- const tag=lines.find(x=>/^(?:Final Score|(?:[1-3](?:st|nd|rd) period|Overtime|Shootout)|(?:[1-3](?:st|nd|rd) )?(?:period break|intermission)|(?:[1-3](?:st|nd|rd) period (?:ended|end|over))|(?:End of [1-3](?:st|nd|rd) period))$/i.test(x));
+ const tag=lines.find(x=>/^(?:Final Score|(?:[1-3](?:st|nd|rd) period|Overtime|Shootout)|(?:[1-3](?:st|nd|rd) )?(?:period break|intermission)|(?:[1-3](?:st|nd|rd) period (?:ended|end|over))|(?:End of [1-3](?:st|nd|rd) period)|Time[ -]?out|Game interrupted|Play stopped)$/i.test(x));
  if(tag){
   period=Number(tag.match(/([1-3])(?:st|nd|rd)/i)?.[1])||null;
   if(/^Final Score$/i.test(tag))phase='final';
+  else if(/Time[ -]?out|Game interrupted|Play stopped/i.test(tag))phase='stopped';
   else if(/break|intermission|ended|\bend\b|\bover$/i.test(tag))phase='break';
   else phase='playing';
   clock=lines[lines.indexOf(tag)+1]?.match(/^\d{1,2}:\d{2}$/)?.[0]||null;
@@ -51,9 +81,10 @@ export function parseReport738(html,g,now=Date.now()){
  }
  // Source timestamps are allowed to age naturally during a confirmed intermission,
  // but never advertise a paused/live match indefinitely if the report stops updating.
- if(phase==='break'&&now-at>20*60000||phase==='playing'&&now-at>5*60000)phase='unknown';
- if(phase==='unknown')return {...base,hs:+result[1],as:+result[2]};
- return {...base,hs:+result[1],as:+result[2],phase,period,clock};
+ if(phase==='break'&&now-at>20*60000||['playing','stopped'].includes(phase)&&now-at>90*1000)phase='unknown';
+ const events=events739(html,g);
+ if(phase==='unknown')return {...base,hs:+result[1],as:+result[2],events};
+ return {...base,hs:+result[1],as:+result[2],phase,period,clock,events,advantage:phase==='playing'?advantage739(events,period,clock):null};
 }
 const memo=new Map(),pending=new Map();
 async function read(path,ttl,fetcher,now){
@@ -70,8 +101,8 @@ async function read(path,ttl,fetcher,now){
 async function daily(day,clubs,fetcher,now){
  return parseDaily738(await read('/GamesByDate/'+day+'/ByGroup/90',60,fetcher,now),day,clubs);
 }
-async function reports(g,fetcher,now){
- return parseReport738(await read('/Game/Events/'+g.matchId,15,fetcher,now),g,now);
+export async function reports(g,fetcher=fetch,now=Date.now()){
+ return parseReport738(await read('/Game/Events/'+g.matchId,10,fetcher,now),g,now);
 }
 export async function todayGames738(clubs,fetcher=fetch,now=Date.now(),previous=false){
  const dates=[localDay(now)];

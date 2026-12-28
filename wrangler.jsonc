@@ -13,6 +13,10 @@
       {
         "name": "PLAY_NEWS",
         "class_name": "PlayNewsDigest"
+      },
+      {
+        "name": "PLAY_PUSH739",
+        "class_name": "PlayPush739"
       }
     ]
   },
@@ -27,6 +31,12 @@
       "tag": "play-news-v2",
       "new_sqlite_classes": [
         "PlayNewsDigest"
+      ]
+    },
+    {
+      "tag": "play-push-v739",
+      "new_sqlite_classes": [
+        "PlayPush739"
       ]
     }
   ],
