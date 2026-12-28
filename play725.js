@@ -16,13 +16,14 @@ import {enhance738} from './playUI738.js';
 import {enhance739} from './playUI739.js';
 import {enhance740} from './playUI740.js';
 import {ICE_SPRITE_PATH743,iceSprite743} from './iceSprite743.js';
+import {SLAP_SPRITE_PATH745,slapSprite745} from './slapSprite745.js';
 import {clubs} from './playClubs739.js';
 import {PlayPush739,pushRoute739,serviceWorker739} from './playPush739.js';
 import {accountMode712} from './auth712.js';
 export {HockeyForum,PlayNewsDigest,PlayPush739};
 const shortcutPhotoKeys=new Set(['hockey','news','shirt','stats','media','forum','bell','ticket','fire','globe','goal','outsider']);
 export const PACKAGE='se.hockeyinsider.app';
-export const VERSION='7.39.4';
+export const VERSION='7.39.5';
 
 const sources={shl:['SHL','shl.se'],hockeynews:['HockeyNews','hockeynews.se'],hockeysverige:['Hockeysverige','hockeysverige.se'],bladet:['Hockeybladet','hockeybladet.nu'],resultat:['Hockeyresultat','hockeyresultat.se'],vf:['Värmlands Folkblad','vf.se'],nwt:['NWT','nwt.se'],svt:['SVT Sport','svt.se'],radio:['Sveriges Radio','sverigesradio.se'],sportbladet:['Sportbladet','aftonbladet.se']};
 const sweBeta=env=>env.BETA_SWEHOCKEY==='true'||env.PLAY_SPORT_DATA_APPROVED==='true';
@@ -292,14 +293,14 @@ function replaceBlock(h,a,b,next){let start=h.indexOf(a),end=h.indexOf(b,start+a
 function requireReplace(h,a,b){if(!h.includes(a))throw Error('7.24-kompatibilitet: '+a+' saknas');return h.replace(a,b)}
 export function enhancePlay(h,dataApproved=false,oddsEnabled=false,telegramEnabled=false){
  h=h.replace(/<meta property="og:image"[^>]*>/g,'').replace(/<meta property="og:url"[^>]*>/g,'').replace('Se matcher, jämför odds och fråga om ditt favoritlag i SHL.','Nyheter och hockey för ditt favoritlag. Fristående hockeyapp.');
- h=h.replaceAll('SHL Insider','Hockeysurr').replaceAll('SHL <span','HOCKEY <span').replaceAll('Version 7.24','Version 7.39.4 · Play').replaceAll('https://sportality.cdn.s8y.se/team-logos/','/team/').replaceAll('/icon.png','/icon.svg');
+ h=h.replaceAll('SHL Insider','Hockeysurr').replaceAll('SHL <span','HOCKEY <span').replaceAll('Version 7.24','Version 7.39.5 · Play').replaceAll('https://sportality.cdn.s8y.se/team-logos/','/team/').replaceAll('/icon.png','/icon.svg');
  h=requireReplace(h,'</style><header>',` .playNote{font-size:.77rem;line-height:1.35;color:#62768b;margin:4px 0}${oddsEnabled?'.matchMiniOdds:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;box-sizing:border-box;width:calc(75% + 32px);max-width:100%;margin:4px auto 10px;padding:0;align-items:stretch}.matchMiniOdds:not([hidden]):has(>button:nth-of-type(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.matchMiniOdds>small{grid-column:1/-1;text-align:center}.matchMiniOdds>button{width:100%;min-width:0;margin:0;box-sizing:border-box}.oddsUnavailable{font-size:.68rem;opacity:.76;text-align:center;padding:3px}.miniOdds .book12{cursor:default}':'.miniOdds,.odds9{display:none!important}'}.playReader p{font-size:1.04rem;line-height:1.7;margin:12px 0}.sourceReader{display:grid;gap:8px;margin:12px 0}.sourceReader iframe{width:100%;height:75vh;min-height:320px;border:1px solid #8794a2;border-radius:8px;background:#fff}.video-card iframe{min-height:200px;min-width:200px}.playRights{padding:12px;color:inherit}</style><header>`);
  h=requireReplace(h,'<h1 aria-label="Hockeysurr">HOCKEY <span class="insiderText710"><i class="inside79" aria-hidden="true">I</i>NSIDER</span></h1>','<h1 class="wordmark730" aria-label="Hockeysurr">H<span class="puckO730" aria-hidden="true">O</span>CKEYSURR</h1>');
  h=h.replaceAll('HOCKEY <span class=\\"insiderText710\\"><i class=\\"inside79\\" aria-hidden=\\"true\\">I</i>NSIDER</span>','H<span class=\\"puckO730\\" aria-hidden=\\"true\\">O</span>CKEYSURR');
  h=requireReplace(h,"brand710.className='wordmark710'","brand710.className='wordmark710 wordmark730'");
  h=h.replaceAll('/icon.svg?v=54','/icon.svg?v=730');
  h=h.replaceAll('Ditt medlemskap i Insider.','Ditt medlemskap i Hockeysurr.').replaceAll('/shortcut/712/member.webp','/shortcut/731/forum.webp');
- h=requireReplace(h,'<small>Version 7.39.4 · Play</small>','<small>Version 7.39.4 · Play</small><p class="playNote">Fristående hockeyapp · inte officiell</p>');
+ h=requireReplace(h,'<small>Version 7.39.5 · Play</small>','<small>Version 7.39.5 · Play</small><p class="playNote">Fristående hockeyapp · inte officiell</p>');
  // Keep the original magazine, pages, search, watch list, inbox and notifications; replace only their content adapters.
  h=requireReplace(h,"E('h2','Hockeybladet',mast)","E('h2','Rinkrapporten',mast)");
  h=replaceBlock(h,'function selectNews(items,team,q,days,scope=','function archiveTerms(', '');
@@ -430,6 +431,7 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(refreshDigest(
  if(['/api/games','/api/table'].includes(p)&&req.method==='GET'){return timed739('schedule',async()=>{let d=await gameData(req,env,p.split('/').pop());return d?json(d):json({error:'Matchdata väntar på en ansluten datakälla.'},503)})}
  if(p==='/api/social'&&(req.method!=='GET'||!Object.values(clubs).some(x=>x[0].toLowerCase()===u.searchParams.get('feed'))&&u.searchParams.get('feed')!=='shl'))return json({error:'Okänd videokälla.'},400);
  if(paused.has(p)||(sport.has(p)&&!dataApproved))return json({error:'Funktionen väntar på rättighetskontroll i denna butiksversion.'},403);
+ if(p===SLAP_SPRITE_PATH745&&(req.method==='GET'||req.method==='HEAD'))return slapSprite745(req.method==='HEAD');
  if(p===ICE_SPRITE_PATH743&&(req.method==='GET'||req.method==='HEAD'))return iceSprite743(req.method==='HEAD');
  if(p==='/icon.svg'||p==='/icon.png')return icon();
  if(/^\/team\/[a-z0-9_]+\.svg$/i.test(p)){const id=p.slice(6,-4);if(env.BETA_CLUB_LOGOS==='true'&&Object.values(clubs).some(c=>c[2]===id))return new Response(null,{status:302,headers:{Location:'https://sportality.cdn.s8y.se/team-logos/'+id+'.svg','Cache-Control':'no-store'}});return badge(id)}
