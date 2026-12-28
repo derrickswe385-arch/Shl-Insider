@@ -1,0 +1,36 @@
+name: Deploy Hockey Insider Play – separate Worker
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    # Never deploy the original app or any other branch from this workflow.
+    if: github.ref == 'refs/heads/release/hockey-insider-play'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: hockey-insider-play-worker
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - name: Require deploy credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Configure Cloudflare deployment secrets in the repository."; exit 1; }
+      - name: Verify separate Worker configuration
+        run: node -e "const c=JSON.parse(require('fs').readFileSync('wrangler.jsonc')); if(c.name!=='hockey-insider-play'||c.main!=='play725.js')process.exit(1)"
+      - name: Deploy separate Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config wrangler.jsonc
+      - name: Check real endpoint
+        run: |
+          curl -fsS --retry 5 --retry-delay 4 https://hockey-insider-play.derrickswe385.workers.dev/api/health | node -e "let b='';process.stdin.on('data',x=>b+=x);process.stdin.on('end',()=>{let d=JSON.parse(b);if(d.edition!=='play'||!d.automaticNews)process.exit(1);console.log('Play Worker and automatic news binding verified')})"
