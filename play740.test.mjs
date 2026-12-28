@@ -16,7 +16,7 @@ function setup(tab='Nyheter'){
 }
 test('7.39.6: intro, one-tap team chooser and dialogs remain integrated with the icy replacement',async()=>{
  const h=await (await app.fetch(new Request('https://test.example/'))).text();
- assert.match(h,/Version 7\.39\.6/);const ring=h.slice(h.indexOf('function highlight9(){'),h.indexOf('function focusGame9(){'));
+ assert.match(h,/Version 7\.39\.7/);const ring=h.slice(h.indexOf('function highlight9(){'),h.indexOf('function focusGame9(){'));
  assert.match(ring,/\$\('teamButton737'\)/);assert.doesNotMatch(ring,/teamIcon738|orbit738|teamOrbit740/);
  assert.match(ring,/icePlayed743/);assert.match(h,/iceTrack743/);assert.match(h,/iceAthlete743/);assert.doesNotMatch(h,/teamLap740/);
  assert.match(h,/overlay\.remove\(\);highlight9\(\);onFinish/);assert.match(ring,/prefers-reduced-motion/);

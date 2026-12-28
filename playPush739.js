@@ -33,10 +33,10 @@ export async function encrypt739(s,payload){
 }
 async function newKey(){const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);return {public:b64(await crypto.subtle.exportKey('raw',kp.publicKey)),private:await crypto.subtle.exportKey('jwk',kp.privateKey)}}
 async function deliver(s,payload,key,fetcher=fetch){
- const url=new URL(s.endpoint),header=b64(enc.encode(JSON.stringify({typ:'JWT',alg:'ES256'}))),claims=b64(enc.encode(JSON.stringify({aud:url.origin,exp:Math.floor(Date.now()/1000)+3600,sub:'mailto:haggdigital.support@gmail.com'}))),unsigned=header+'.'+claims;
+ const url=new URL(s.endpoint),header=b64(enc.encode(JSON.stringify({typ:'JWT',alg:'ES256'}))),claims=b64(enc.encode(JSON.stringify({aud:url.origin,exp:Math.floor(Date.now()/1000)+3600,sub:'https://hockey-insider-play.derrickswe385.workers.dev/'}))),unsigned=header+'.'+claims;
  const signer=await crypto.subtle.importKey('jwk',key.private,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
  const token=unsigned+'.'+b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},signer,enc.encode(unsigned)));
- const r=await fetcher(s.endpoint,{method:'POST',headers:{Authorization:'vapid t='+token+', k='+key.public,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'300',Urgency:'normal'},body:await encrypt739(s,payload),redirect:'error',signal:AbortSignal.timeout(8000)});
+ const r=await fetcher(s.endpoint,{method:'POST',headers:{Authorization:'vapid t='+token+', k='+key.public,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'300',Urgency:payload.tag?.startsWith('match-')||payload.tag==='test-push'?'high':'normal'},body:await encrypt739(s,payload),redirect:'error',signal:AbortSignal.timeout(8000)});
  return r.status===404||r.status===410?'gone':r.ok?'ok':'retry';
 }
 const goalID=x=>typeof x==='string'&&/^\d{7}$/.test(x);
@@ -46,80 +46,127 @@ export function watchPrefs739(body,clubs){
  return {goals,watches}
 }
 export function goalUpdate739(prior,g){
- if(!g||!['playing','break','stopped','final'].includes(g.phase)||!Number.isInteger(g.hs)||!Number.isInteger(g.as)||!g.reportedAt)return {prior};
+ if(!g||!Number.isInteger(g.hs)||!Number.isInteger(g.as)||!Number.isFinite(Date.parse(g.reportedAt)))return {prior};
  const score=[g.hs,g.as],next={score,reportedAt:g.reportedAt};
- if(!prior||Date.parse(g.reportedAt)<=Date.parse(prior.reportedAt))return {prior:prior||next};
+ const matching=g.events?.find(e=>e.kind==='goal'&&e.hs===g.hs&&e.as===g.as);
+ if(!['playing','break','stopped','final'].includes(g.phase)&&!matching)return {prior};
+ if(!prior||Date.parse(g.reportedAt)<Date.parse(prior.reportedAt))return {prior:prior||next};
  if(score[0]<prior.score[0]||score[1]<prior.score[1]||score[0]+score[1]===prior.score[0]+prior.score[1])return {prior:next};
- const e=g.events?.find(e=>e.kind==='goal'&&e.hs===g.hs&&e.as===g.as);
- const name=e&&e.player?e.player+' · '+e.clock:'';
- return {prior:next,message:{title:'Mål · '+g.home.name+' – '+g.away.name,body:score.join(' – ')+(name?' · '+name:''),tag:'match-'+g.matchId+'-'+score.join('-'),url:'/?match='+g.matchId}}
+ const make=(a,b,e)=>({title:'Mål · '+g.home.name+' – '+g.away.name,body:a+' – '+b+(e?.player?' · '+e.player+(e.clock?' · '+e.clock:''):''),tag:'match-'+g.matchId+'-'+a+'-'+b,url:'/?match='+g.matchId});
+ // Recover each newly recorded goal when the report includes a complete progression.
+ const events=(g.events||[]).filter(e=>e.kind==='goal'&&e.hs>=prior.score[0]&&e.as>=prior.score[1]&&e.hs<=score[0]&&e.as<=score[1]).sort((a,b)=>a.hs+a.as-b.hs-b.as);
+ let cursor=prior.score,messages=[];
+ for(const e of events){if(e.hs>=cursor[0]&&e.as>=cursor[1]&&e.hs+e.as===cursor[0]+cursor[1]+1){messages.push(make(e.hs,e.as,e));cursor=[e.hs,e.as]}}
+ if(cursor[0]!==score[0]||cursor[1]!==score[1])messages=[make(...score,matching)];
+ return {prior:next,message:messages.at(-1),messages};
 }
+const putPending=(r,message,kind,now,matchId=null,delay=0)=>{
+ r.pending||=[];if(r.pending.some(x=>x.message.tag===message.tag))return;
+ r.pending.push({message,kind,matchId,created:now,notBefore:now+delay,attempts:0});
+};
+const permitted=(r,p)=>p.kind==='test'||p.kind==='watch'&&r.watches.length||p.kind==='goal'&&(r.goals.includes(p.matchId)||r.finished?.includes(p.matchId));
 // One dedicated object, bounded to the closed beta. Alarms only while opted-in devices exist.
 export class PlayPush739{
- constructor(ctx,env){this.storage=ctx.storage;this.env=env;this.ready=ctx.blockConcurrencyWhile(async()=>{this.key=await this.storage.get('vapid');if(!this.key){this.key=await newKey();await this.storage.put('vapid',this.key)}})}
+ constructor(ctx,env,deps={}){this.storage=ctx.storage;this.env=env;this.fetcher=deps.fetcher||fetch;this.now=deps.now||Date.now;this.ready=ctx.blockConcurrencyWhile(async()=>{this.key=await this.storage.get('vapid');if(!this.key){this.key=await newKey();await this.storage.put('vapid',this.key)}})}
+ async wake(at){const alarm=await this.storage.getAlarm();if(!alarm||alarm>at)await this.storage.setAlarm(at)}
  async fetch(req){
-  await this.ready;const data=await req.json(),device=await accountHash712(data.sub?.endpoint||'');
+  await this.ready;const data=await req.json(),device=await accountHash712(data.sub?.endpoint||''),now=this.now();
   if(data.action==='key')return reply724({publicKey:this.key.public});
   const k='device:'+device,old=await this.storage.get(k);
   if(data.action==='remove'){if(old?.owner===data.owner)await this.storage.delete(k);return reply724({ok:true})}
-  if(data.action!=='sync'||!validateSubscription739(data.sub)||typeof data.owner!=='string')return reply724({error:'Ogiltig prenumeration'},400);
+  if(!['sync','status','test'].includes(data.action)||!validateSubscription739(data.sub)||typeof data.owner!=='string')return reply724({error:'Ogiltig prenumeration'},400);
+  if(old&&old.owner!==data.owner)return reply724({error:'Notisen tillhör ett annat konto på enheten.'},409);
+  if(data.action!=='sync'){
+   if(!old||old.expires<=now)return reply724({error:'Enheten är inte registrerad. Aktivera notiser först.'},409);
+   if(data.action==='status')return reply724({ok:true,goals:old.goals,watches:old.watches.length,pending:old.pending?.length||0,lastDelivery:old.lastDelivery||null,test:old.testAt?{queuedAt:old.testAt,result:old.testResult||'queued'}:null});
+   if(!old.goals.length&&!old.watches.length)return reply724({error:'Aktivera en bevakning eller målnotis först.'},409);
+   if(old.testAt&&now-old.testAt<MIN)return reply724({error:'Vänta en minut mellan testnotiser.'},429);
+   old.testAt=now;old.testResult='queued';old.revision=crypto.randomUUID();
+   putPending(old,{title:'Hockeysurr · Testnotis',body:'Bakgrundsnotiser från Hockeysurr. Du behöver inte ha appen öppen.',tag:'test-push',url:'/?watches=1'},'test',now,null,15000);
+   await this.storage.put(k,old);await this.wake(now+15000);return reply724({ok:true,delaySeconds:15});
+  }
   const all=await this.storage.list({prefix:'device:'});
   if(!old&&(all.size>=MAX_DEVICES||[...all.values()].filter(x=>x.owner===data.owner).length>=4))return reply724({error:'Testgränsen för notiser är nådd.'},429);
-  if(old&&old.owner!==data.owner)return reply724({error:'Notisen tillhör ett annat konto på enheten.'},409);
   const {watches,goals}=data.prefs;
   if(!watches.length&&!goals.length){await this.storage.delete(k);return reply724({ok:true})}
-  const record={owner:data.owner,sub:data.sub,watches,goals,expires:Date.now()+30*DAY,seen:old?.seen||[],newsReady:old?.newsReady||false,goalDeadline:Object.fromEntries(goals.map(id=>[id,old?.goalDeadline?.[id]||Date.now()+6*3600000])),goalState:Object.fromEntries(Object.entries(old?.goalState||{}).filter(([id])=>goals.includes(id))),registered:old?.registered||Date.now()};
-  // New watch definitions establish a fresh baseline rather than replaying old stories.
-  if(JSON.stringify(old?.watches)!==JSON.stringify(watches))record.newsReady=false;
-  await this.storage.put(k,record);const alarm=await this.storage.getAlarm();if(!alarm||alarm>Date.now()+MIN)await this.storage.setAlarm(Date.now()+5000);
+  const record={owner:data.owner,sub:data.sub,watches,goals,expires:now+30*DAY,revision:crypto.randomUUID(),seen:old?.seen||[],newsReady:old?.newsReady||false,goalDeadline:Object.fromEntries(goals.map(id=>[id,old?.goalDeadline?.[id]||now+6*3600000])),goalSince:Object.fromEntries(goals.map(id=>[id,old?.goalSince?.[id]||now])),goalState:Object.fromEntries(Object.entries(old?.goalState||{}).filter(([id])=>goals.includes(id))),registered:old?.registered||now,pending:old?.pending||[],testAt:old?.testAt,testResult:old?.testResult,lastDelivery:old?.lastDelivery};
+  if(JSON.stringify(old?.watches)!==JSON.stringify(watches)){record.newsReady=false;record.pending=record.pending.filter(p=>p.kind!=='watch')}
+  record.pending=record.pending.filter(p=>permitted(record,p));
+  // Establish a baseline right when the viewer opts in. A fixture registered
+  // before face-off may safely start at 0–0 even if the first report contains a goal.
+  const fresh=goals.filter(id=>!old?.goals?.includes(id));
+  if(fresh.length&&(this.env.BETA_SWEHOCKEY==='true'||this.env.PLAY_SPORT_DATA_APPROVED==='true')){
+   try{const day=await todayGames738(clubs,this.fetcher,now,true);
+    await Promise.all(day.filter(g=>fresh.includes(g.matchId)).map(async g=>{
+     if(Date.parse(g.date)>=now){record.goalState[g.matchId]={score:[0,0],reportedAt:new Date(now).toISOString()};return}
+     try{const report=await reports(g,this.fetcher,now);const u=goalUpdate739(null,report);if(u.prior)record.goalState[g.matchId]=u.prior}catch{}
+    }));
+   }catch{}
+  }
+  await this.storage.put(k,record);await this.wake(this.now()+1000);
   return reply724({ok:true});
  }
  async alarm(){
-  await this.ready;const now=Date.now(),all=await this.storage.list({prefix:'device:'});let active=false,fast=false;
+  await this.ready;const now=this.now(),all=await this.storage.list({prefix:'device:'});let next=Infinity;
+  // Install a watchdog before any network call. Pending deliveries survive errors.
+  if(all.size)await this.storage.setAlarm(now+MIN);
   const records=[...all].filter(([,r])=>r.expires>now);
   const needGoals=records.some(([,r])=>r.goals.length),needNews=records.some(([,r])=>r.watches.length);
   const lastNews=await this.storage.get('newsCheck')||0,newsDue=needNews&&now-lastNews>=5*MIN;
   const [day,digest]=await Promise.all([
-   needGoals&&(this.env.BETA_SWEHOCKEY==='true'||this.env.PLAY_SPORT_DATA_APPROVED==='true')?todayGames738(clubs,fetch,now,true).catch(()=>null):null,
-   newsDue?latestDigest(this.env):null
+   needGoals&&(this.env.BETA_SWEHOCKEY==='true'||this.env.PLAY_SPORT_DATA_APPROVED==='true')?todayGames738(clubs,this.fetcher,now,true).catch(()=>null):null,
+   newsDue?latestDigest(this.env).catch(()=>null):null
   ]);
   if(newsDue&&digest?.updatedAt)await this.storage.put('newsCheck',now);
   const ids=new Set(records.flatMap(([,r])=>r.goals)),games=new Map();
-  await Promise.all((day||[]).filter(g=>ids.has(g.matchId)&&Date.parse(g.date)<=now&&now-Date.parse(g.date)<5*3600000).map(async g=>{try{games.set(g.matchId,{...g,...await reports(g,fetch,now)})}catch{}}));
+  await Promise.all((day||[]).filter(g=>ids.has(g.matchId)&&Date.parse(g.date)<=now&&now-Date.parse(g.date)<5*3600000).map(async g=>{try{games.set(g.matchId,{...g,...await reports(g,this.fetcher,now)})}catch{}}));
   for(const [k,r] of all){
-   if(r.expires<=now){await this.storage.delete(k);continue}
-   let messages=[];
+   if(r.expires<=now){const current=await this.storage.get(k);if(current?.expires===r.expires)await this.storage.delete(k);continue}
+   r.pending||=[];r.goalState||={};r.finished||=[];
    for(const id of r.goals){
+    const fixture=day?.find(g=>g.matchId===id),since=r.goalSince?.[id]||now;
+    if(!r.goalState[id]&&fixture&&since<=Date.parse(fixture.date))r.goalState[id]={score:[0,0],reportedAt:new Date(since).toISOString()};
     const game=games.get(id);if(!game)continue;
-    const update=goalUpdate739(r.goalState[id],game);r.goalState[id]=update.prior;
-    if(update.message)messages.push(update.message);
-    if(game.phase==='final')r.goals=r.goals.filter(x=>x!==id);else fast=true;
+    const update=goalUpdate739(r.goalState[id],game);if(update.prior)r.goalState[id]=update.prior;
+    for(const message of update.messages||[])putPending(r,message,'goal',now,id);
+    if(game.phase==='final'){r.finished.push(id);r.goals=r.goals.filter(x=>x!==id)}
    }
    r.goals=r.goals.filter(id=>now<(r.goalDeadline?.[id]||r.registered+6*3600000)&&!day?.some(g=>g.matchId===id&&now-Date.parse(g.date)>=5*3600000));
-   if(r.goals.length)fast=true;
+   if(r.goals.length){const live=r.goals.some(id=>!day||day.some(g=>g.matchId===id&&Date.parse(g.date)<=now));next=Math.min(next,now+(live?15000:MIN))}
    if(digest?.updatedAt&&r.watches.length){
     const items=[...new Map(r.watches.flatMap(w=>filterDigest(digest.items,{team:w.team||'',query:w.q,days:w.days,now})).filter(a=>Date.parse(a.date)>=now-DAY).map(a=>[a.url,a])).values()].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
     const fresh=items.filter(a=>!r.seen.includes(a.url));
-    if(r.newsReady&&fresh.length)messages.push({title:'Hockeysurr · Bevakningar',body:String(fresh[0].title).slice(0,150)+(fresh.length>1?' · +'+(fresh.length-1)+' nya':''),tag:'watch-'+Date.parse(fresh[0].date),url:'/?watches=1'});
+    if(r.newsReady&&fresh.length)putPending(r,{title:'Hockeysurr · Bevakningar',body:String(fresh[0].title).slice(0,150)+(fresh.length>1?' · +'+(fresh.length-1)+' nya':''),tag:'watch-'+Date.parse(fresh[0].date),url:'/?watches=1'},'watch',now);
     r.seen=[...new Set([...items.map(a=>a.url),...r.seen])].slice(0,300);r.newsReady=true;
    }
-   // Re-read to avoid reviving a removed subscription after asynchronous source calls.
-   const latest=await this.storage.get(k);if(!latest||latest.expires!==r.expires)continue;
-   if(!r.goals.length&&!r.watches.length&&!messages.length){await this.storage.delete(k);continue}
-   // Persist before delivery; do not emit duplicate alerts on automatic alarm retries.
-   await this.storage.put(k,r);let gone=false;
-   for(const message of messages.slice(0,4)){try{if(await deliver(r.sub,message,this.key)==='gone'){gone=true;break}}catch{}}
-   if(gone){await this.storage.delete(k);continue}
-   active=true;
+   if(r.watches.length)next=Math.min(next,now+5*MIN);
+   const latest=await this.storage.get(k);if(!latest||latest.revision!==r.revision||latest.expires!==r.expires)continue;
+   r.pending=r.pending.filter(p=>permitted(r,p)&&now-p.created<5*MIN&&p.attempts<5);
+   await this.storage.put(k,r);
+   for(const p of [...r.pending]){
+    if(p.notBefore>now){next=Math.min(next,p.notBefore);continue}
+    const current=await this.storage.get(k);if(!current||current.revision!==r.revision||current.expires!==r.expires)break;
+    let result='retry';try{result=await deliver(r.sub,p.message,this.key,this.fetcher)}catch{}
+    const currentAfter=await this.storage.get(k);if(!currentAfter||currentAfter.revision!==r.revision||currentAfter.expires!==r.expires)break;
+    r.lastDelivery={at:this.now(),result,kind:p.kind};
+    if(p.kind==='test')r.testResult=result;
+    if(result==='gone'){await this.storage.delete(k);break}
+    if(result==='ok')r.pending=r.pending.filter(x=>x!==p);
+    else{p.attempts++;p.notBefore=this.now()+Math.min(MIN,15000*2**(p.attempts-1));next=Math.min(next,p.notBefore);if(p.attempts>=5)r.pending=r.pending.filter(x=>x!==p)}
+    await this.storage.put(k,r);
+   }
+   const current=await this.storage.get(k);if(current&&current.revision===r.revision&&current.expires===r.expires&&!current.goals.length&&!current.watches.length&&!current.pending.length)await this.storage.delete(k);
   }
-  if(active)await this.storage.setAlarm(Date.now()+(fast?MIN:5*MIN));
+  if(Number.isFinite(next)){const due=await this.storage.getAlarm();if(due===now+MIN||!due||due>next)await this.storage.setAlarm(Math.max(this.now()+1000,next))}
+  else if((await this.storage.list({prefix:'device:'})).size===0&&this.storage.deleteAlarm)await this.storage.deleteAlarm();
  }
 }
+
 export async function pushRoute739(req,env,clubs){
  if(!env.PLAY_PUSH739)return reply724({error:'Bakgrundsnotiser är inte aktiverade på servern.'},503);
  if(crossSite718(req))return reply724({error:'Ogiltig källa.'},403);
  const action=new URL(req.url).pathname.split('/').pop();
- if(!['key','sync','remove'].includes(action)||req.method!==(action==='key'?'GET':'POST'))return reply724({error:'Ogiltig metod.'},405);
+ if(!['key','sync','remove','test','status'].includes(action)||req.method!==(action==='key'?'GET':'POST'))return reply724({error:'Ogiltig metod.'},405);
  const user=await identity712(req,env).catch(()=>null);if(user?.state!=='account')return reply724({error:'Logga in med ditt verifierade betakonto först.'},401);
  const stub=env.PLAY_PUSH739.get(env.PLAY_PUSH739.idFromName('beta-devices-v1'));
  if(action==='key')return stub.fetch('https://push.internal/',{method:'POST',body:JSON.stringify({action})});

@@ -31,7 +31,7 @@ function prefs739(){return {goals:goals739(),watches:s.pushConsent739?s.watches.
 function key739(v){return Uint8Array.from(atob(v.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}
 async function syncPush739(interactive=false){
  const prefs=prefs739(),fingerprint=JSON.stringify(prefs);
- if(!interactive&&fingerprint===pushLast739)return;
+ if(!interactive&&fingerprint===pushLast739&&(!prefs.goals.length&&!prefs.watches.length||s.pushEnabled739))return;
  if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw Error('Bakgrundsnotiser stöds inte på den här enheten.');
  if(!prefs.goals.length&&!prefs.watches.length){
   const reg=await navigator.serviceWorker.getRegistration('/'),sub=await reg?.pushManager.getSubscription();
@@ -43,11 +43,21 @@ async function syncPush739(interactive=false){
  const reg=await navigator.serviceWorker.register('/notice14.js',{scope:'/'});
  const ready=reg.active?reg:await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Notistjänsten startade inte. Försök igen.')),10000))]);
  let sub=await ready.pushManager.getSubscription();
+ if(sub&&(!sub.options?.applicationServerKey||key739(publicKey).join(',')!==new Uint8Array(sub.options.applicationServerKey).join(','))){await sub.unsubscribe();sub=null}
  if(!sub)sub=await ready.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key739(publicKey)});
  await api('push739/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:sub.toJSON(),...prefs})});
  pushLast739=fingerprint;s.pushEnabled739=true;
 }
-function enqueuePush739(interactive=false){const next=pushChain739.catch(()=>{}).then(()=>syncPush739(interactive));pushChain739=next;return next}
+function enqueuePush739(interactive=false){const next=pushChain739.catch(()=>{}).then(()=>syncPush739(interactive));pushChain739=next;return next.catch(e=>{pushLast739='';s.pushEnabled739=false;throw e})}
+async function pushAction747(action){
+ const reg=await navigator.serviceWorker.getRegistration('/'),sub=await reg?.pushManager.getSubscription();
+ if(!sub)throw Error('Aktivera mobilnotiser eller målnotiser först.');
+ return api('push739/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:sub.toJSON()})})
+}
+async function testPush747(feedback,b){
+ b.disabled=true;try{await enqueuePush739(true);await pushAction747('test');feedback.textContent='Testnotis köad. Stäng eller minimera appen nu – utskick om cirka 15 sekunder.'}
+ catch(e){feedback.textContent=e.message}finally{b.disabled=false}
+}
 function schedulePush739(){if(!s.pushEnabled739&&!goals739().length&&!s.pushConsent739)return;clearTimeout(pushTimer739);pushTimer739=setTimeout(()=>enqueuePush739().catch(()=>{s.pushEnabled739=false}),350)}
 async function allowPush739(){
  if(!('Notification'in window)||!('PushManager'in window))throw Error('Den här enheten stöder inte bakgrundsnotiser.');
@@ -56,11 +66,12 @@ async function allowPush739(){
 }
 async function toggleGoal739(g,b,feedback){
  const before=goals739(),expiry={...(s.goalExpires739||{})},on=before.includes(g.matchId);b.disabled=true;
- try{if(!on)await allowPush739();s.goals739=on?before.filter(id=>id!==g.matchId):[...before,g.matchId];s.goalExpires739={...expiry,[g.matchId]:on?0:Date.now()+6*3600000};await enqueuePush739(true);save();b.setAttribute('aria-pressed',String(!on));b.title=b.ariaLabel=on?'Aktivera målnotiser':'Stäng av målnotiser';feedback.textContent=on?'Målnotiser av':'Målnotiser på · även i bakgrunden'}
+ try{if(!on)await allowPush739();s.goals739=on?before.filter(id=>id!==g.matchId):[...before,g.matchId];s.goalExpires739={...expiry,[g.matchId]:on?0:Date.now()+6*3600000};await enqueuePush739(true);save();b.setAttribute('aria-pressed',String(!on));b.title=b.ariaLabel=on?'Aktivera målnotiser':'Stäng av målnotiser';feedback.textContent=on?'Målnotiser av':'Målnotiser registrerade · tillåt mobilnotiser'}
  catch(e){s.goals739=before;s.goalExpires739=expiry;feedback.textContent=e.message;save()}
  finally{b.disabled=false}
 }
 function bell739(parent,g,feedback){const b=E('button','',parent);b.type='button';b.className='goalBell739';b.setAttribute('aria-pressed',String(goals739().includes(g.matchId)));b.title=b.ariaLabel=goals739().includes(g.matchId)?'Stäng av målnotiser':'Aktivera målnotiser';b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>';b.onclick=()=>toggleGoal739(g,b,feedback);return b}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(goals739().length||s.pushConsent739)){pushLast739='';enqueuePush739().then(()=>{save();render14?.()}).catch(()=>{})}});
 async function disconnectPush739(){s.device14=false;s.pushConsent739=false;s.goals739=[];try{await enqueuePush739(true)}catch{}s.pushEnabled739=false;save()}
 `;
 const liveClient=String.raw`
@@ -93,35 +104,51 @@ function liveCards738(host,candidates,team){
   pair.textContent=next746.home.name+' – '+next746.away.name;
   clock.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
  }
- const now=Date.now();let fetched746=0,last=candidates.filter(g=>Date.parse(g.date)<=now&&now-Date.parse(g.date)<5*3600000&&g.hs==null),fingerprint='',busy=false;
+ const now=Date.now();let fetched746=0,last=candidates.filter(g=>Date.parse(g.date)<=now&&now-Date.parse(g.date)<5*3600000&&g.hs==null),busy=false;
+ const heading=E('h3','',host);heading.style.margin='4px 0';const deck=E('div','',host);const error=E('small','',host);error.className='creditLine738';
+ const cards=new Map();
  function draw(games,failed=false){
   if(!host.isConnected)return;
-  const key=JSON.stringify([games,failed]);if(key===fingerprint)return;fingerprint=key;
-  const opened=new Set([...host.querySelectorAll('details[open]')].map(e=>e.dataset.match));clear(host);
-  if(games.length)E('h3',games.every(g=>g.phase==='final')?'Senaste matchresultat':'Pågående matcher',host).style.margin='4px 0';
-  for(const g of games){
-   const wrap=E('div','',host);wrap.className='game739';if(g.matchId)wrap.id='match739-'+g.matchId;
-   match9(wrap,{...g,liveStatus738:matchStatus738(g),liveActive738:g.phase==='playing'});
-   if(g.phase!=='final'&&(g.clock||g.events?.[0]?.clock)){
-    const time=E('small',(g.clock?'Senast rapporterad matchtid: ':'Senaste registrerade händelse: ')+(g.clock||g.events[0].clock),wrap);time.className='creditLine738';time.title='Källan levererar matchrapporter, inte en kontinuerlig matchklocka.';
+  heading.hidden=!games.length;heading.textContent=games.every(g=>g.phase==='final')?'Senaste matchresultat':'Pågående matcher';
+  const keep=new Set(games.map(g=>g.matchId));
+  for(const [id,c] of cards)if(!keep.has(id)){c.wrap.remove();cards.delete(id)}
+  for(const source of games){
+   let c=cards.get(source.matchId);
+   if(!c){
+    const g={...source,liveStatus738:matchStatus738(source),liveActive738:source.phase==='playing'},wrap=E('div','',deck);wrap.className='game739';wrap.id='match739-'+g.matchId;
+    match9(wrap,g);const score=wrap.querySelector('.match9 > strong'),status=wrap.querySelector('.liveStatus738');
+    const time=E('small','',wrap);time.className='creditLine738';time.title='Senast rapporterad tid – inte kontinuerlig matchklocka.';
+    const feedback=E('small','',wrap);feedback.role='status';feedback.className='creditLine738';
+    const bell=bell739(wrap,g,feedback),power=E('div','',wrap);power.className='power739';
+    const events=E('details','',wrap);events.className='events739';events.dataset.match=g.matchId;
+    const summary=E('summary','',events),rows=E('div','',events);
+    const room=btn(wrap,'Skitbraket',()=>{brakWanted79=String(g.matchId);nav22('Skitbraket')});room.className='liveRoom738';
+    const credit=E('small','',wrap);credit.className='creditLine738 liveCredit738';
+    const stamp=E('span','',credit);if(g.sourceUrl)link(credit,'Swehockey ↗',g.sourceUrl);
+    c={g,wrap,score,status,time,bell,power,events,summary,rows,room,credit,stamp,fingerprint:''};cards.set(g.matchId,c);
    }
-   const feedback=E('small','',wrap);feedback.role='status';feedback.className='creditLine738';
-   if(g.matchId&&g.phase!=='final')bell739(wrap,g,feedback);
-   if(g.advantage&&g.phase==='playing'){
-    const favored=g.advantage.penalized===g.home.id?g.away:g.home;
-    const power=E('div','Powerplay '+favored.name+' · utvisning till '+g.advantage.until,wrap);power.className='power739'+(favored.name===team?' ours739':'');power.title='Beräknat från senast rapporterat utvisningsintervall, inte en sekundtimer';
-   }
-   if(g.events?.length){
-    const events=E('details','',wrap);events.className='events739';events.dataset.match=g.matchId;events.open=opened.has(g.matchId);const lastEvent=g.events[0];
+   const g=c.g;Object.assign(g,source);g.liveStatus738=matchStatus738(g);g.liveActive738=g.phase==='playing';
+   c.score.textContent=g.hs!=null?g.hs+' – '+g.as:'mot';
+   if(c.status.dataset.live!==String(g.liveActive738)||c.status.lastChild?.textContent!==g.liveStatus738){c.status.dataset.live=String(g.liveActive738);clear(c.status);E('i','',c.status).className='liveDot738';c.status.append(g.liveStatus738)}
+   c.time.hidden=g.phase==='final'||!(g.clock||g.events?.[0]?.clock);
+   c.time.textContent=(g.clock?'Senast rapporterad matchtid: ':'Senast registrerade händelse: ')+(g.clock||g.events?.[0]?.clock||'');
+   c.bell.hidden=g.phase==='final';c.bell.style.display=g.phase==='final'?'none':'';
+   const favored=g.advantage&&g.phase==='playing'?(g.advantage.penalized===g.home.id?g.away:g.home):null;
+   c.power.hidden=!favored;c.power.style.display=favored?'':'none';
+   c.power.textContent=favored?'Powerplay '+favored.name+' · utvisning till '+g.advantage.until:'';
+   c.power.className='power739'+(favored?.name===team?' ours739':'');c.power.title='Senast rapporterat utvisningsintervall, inte en sekundtimer';
+   const key=JSON.stringify(g.events||[]);c.events.hidden=!g.events?.length;
+   if(key!==c.fingerprint){c.fingerprint=key;clear(c.rows);
     const label=e=>e.kind==='goal'?'Mål '+e.hs+'–'+e.as:e.kind==='penalty'?'Utvisning '+e.minutes+' min':'Spelavbrott';
-    E('summary','Matchhändelser · '+lastEvent.clock+' '+label(lastEvent),events);
-    for(const e of g.events.slice(0,15)){const row=E('div','',events);row.className='event739';E('small',e.clock,row);E('span',label(e)+' · '+e.team+(e.player?' · '+e.player:''),row)}
+    if(g.events?.length){const e=g.events[0];c.summary.textContent='Matchhändelser · '+e.clock+' '+label(e);
+     for(const e of g.events.slice(0,15)){const row=E('div','',c.rows);row.className='event739';E('small',e.clock,row);E('span',label(e)+' · '+e.team+(e.player?' · '+e.player:''),row)}
+    }
    }
-   if(g.phase==='break'||g.phase==='final'&&Date.now()-Date.parse(g.reportedAt)<600000){const room=btn(wrap,'Skitbraket · '+(g.phase==='break'?'Periodpaus':'Eftersnack'),()=>{brakWanted79=String(g.matchId);nav22('Skitbraket')});room.className='liveRoom738'}
-   if(g.sourceUrl){const credit=E('small','',wrap);credit.className='creditLine738 liveCredit738';if(g.reportedAt)credit.append('Matchrapport '+date(g.reportedAt)+' · ');link(credit,'Swehockey ↗',g.sourceUrl)}
+   c.room.hidden=!(g.phase==='break'||g.phase==='final'&&Date.now()-Date.parse(g.reportedAt)<600000);c.room.textContent='Skitbraket · '+(g.phase==='break'?'Periodpaus':'Eftersnack');
+   c.stamp.textContent=g.reportedAt?'Matchrapport '+date(g.reportedAt)+' · ':'';
   }
   const requested=new URLSearchParams(location.search).get('match');if(requested&&!host.dataset.jumped){const target=document.getElementById('match739-'+requested);if(target){host.dataset.jumped='1';target.scrollIntoView({block:'center'})}}
-  if(failed)E('small','Livekälla tillfälligt otillgänglig · sparade uppgifter är inte live',host).className='creditLine738';
+  error.textContent=failed?'Livekälla tillfälligt otillgänglig · sparade uppgifter är inte live':'';
  }
  draw(last);
  async function update(){
@@ -161,11 +188,16 @@ export function enhance739(h,dataApproved){
  const start=h.indexOf("const n=btn(bar,'',async()=>{if(s.device14)"),end=h.indexOf(" render14=()=>{",start);
  if(start<0||end<0)throw Error('7.39: bevakningskontroller saknas');
  h=h.slice(0,start)+String.raw`const state739=E('small','',prefs);state739.role='status';
- const n=btn(bar,'',async()=>{n.disabled=true;const before=!!s.pushConsent739,oldDevice=s.device14;try{if(!before){if(!s.watches.some(w=>w.notify))throw Error('Skapa eller aktivera en bevakning först.');await allowPush739()}s.pushConsent739=!before;s.device14=!before;await enqueuePush739(true);save();state739.textContent=s.pushConsent739?'Bakgrundsnotiser aktiverade.':'Bevakningsnotiser avstängda.'}catch(e){s.pushConsent739=before;s.device14=oldDevice;state739.textContent=e.message;save()}finally{n.disabled=false;label()}});
- function label(){n.textContent=s.pushConsent739?'Stäng av bevakningsnotiser':'Aktivera mobilnotiser'}label()
+ const n=btn(bar,'',async()=>{n.disabled=true;const before=!!s.pushConsent739,oldDevice=s.device14;try{if(!before){if(!s.watches.some(w=>w.notify))throw Error('Skapa eller aktivera en bevakning först.');await allowPush739()}s.pushConsent739=!before;s.device14=!before;await enqueuePush739(true);save();state739.textContent=s.pushConsent739?'Mobilnotiser registrerade. Testa med appen stängd.':'Mobilnotiser för bevakningar avstängda.'}catch(e){s.pushConsent739=before;s.device14=oldDevice;state739.textContent=e.message;save()}finally{n.disabled=false;label()}});
+ const test=btn(bar,'Testa mobilnotis',()=>testPush747(state739,test));
+ const check=btn(bar,'Kontrollera notisstatus',async()=>{try{const d=await pushAction747('status');state739.textContent=d.test?'Testnotis: '+({queued:'köad',ok:'godkänd av push-tjänsten',retry:'försöker igen',gone:'enheten avregistrerad'}[d.test.result]||d.test.result)+'. Kontrollera att mobilen visar den.':'Enheten är registrerad.'}catch(e){state739.textContent=e.message}});
+ function label(){n.textContent=s.pushConsent739?'Stäng av mobilnotiser':'Aktivera mobilnotiser';n.setAttribute('aria-pressed',String(!!s.pushConsent739));render14?.()}label()
  }
  text(prefs,'Mobilnotiser kräver verifierat betakonto och tillåtelse på enheten. Nya publicerade artiklar kan ge en notis även när appen är stängd. Första kontrollen sparar ett utgångsläge. Din notisprenumeration och val sparas på servern i högst 30 dagar utan förnyelse. Du kan stänga av dem här eller logga ut.')
  `+h.slice(end);
+ rep("let bell=btn(actions,w.notify?'Notiser på':'Notiser av',()=>{w.notify=!w.notify;save();count17();bell.textContent=w.notify?'Notiser på':'Notiser av';bell.classList.toggle('active',w.notify);bell.setAttribute('aria-pressed',String(w.notify))},w.notify);bell.setAttribute('aria-pressed',String(w.notify))",String.raw`const state=E('small','',actions);
+ const bell=btn(actions,'',async()=>{const before=w.notify;bell.disabled=true;try{w.notify=!before;if(s.pushConsent739)await enqueuePush739(true);save();count17()}catch(e){w.notify=before;save();state.textContent=e.message}finally{bell.disabled=false;paintBell747()}});
+ function paintBell747(){bell.textContent=w.notify?'Bevakning på':'Bevakning av';bell.classList.toggle('active',!!w.notify);bell.setAttribute('aria-pressed',String(!!w.notify));if(!w.notify)state.textContent='Notiser av';else if(!s.pushConsent739)state.textContent='Mobilnotiser av';else state.textContent=s.pushEnabled739?'Mobilnotiser registrerade':'Mobilnotiser väntar på anslutning'}paintBell747()`);
  rep("account712=await accountRequest712('logout');draw()","await disconnectPush739();account712=await accountRequest712('logout');draw()");
  // Already attributed, approved action photography. Do not fetch a new external asset on every slide.
  rep("keys=['hero','30','hockey','stats']","keys=['hero','30','hockey','goal','fire','forum']");

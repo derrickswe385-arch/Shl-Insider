@@ -47,7 +47,7 @@ test('7.39.6: same-origin 10-frame transparent atlas is small, valid and has a f
 });
 test('7.39.6: rendered UI preloads artwork without third-party permissions; only one shot after intro or first choice',async()=>{
  const r=await app.fetch(new Request('https://test.example/'));assert.equal(r.status,200);
- const h=await r.text();assert.match(h,/Version 7\.39\.6/);
+ const h=await r.text();assert.match(h,/Version 7\.39\.7/);
  assert.match(h,/rel="preload" as="image" media="\(prefers-reduced-motion: no-preference\)" href="\/art\/slapshot746\.webp"/);
  assert.match(h,/iceAthlete743\{[^}]*pointer-events:none/);assert.match(h,/iceTrack743\{[^}]*pointer-events:none/);
  assert.match(h,/icePlayed743\|\|matchMedia/);assert.match(h,/chooser\.addEventListener\('close',\(\)=>requestAnimationFrame\(startIce743\),\{once:true\}\)/);

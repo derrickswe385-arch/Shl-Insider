@@ -66,3 +66,35 @@ test('Play beta renders live pane independently, real push controls, varied phot
  new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);
  const sw=await app.fetch(new Request('https://candidate.example/notice14.js'));assert.match(await sw.text(),/registration.showNotification/);
 });
+
+test('7.39.7: first goal after verified pregame baseline and recovered multi-goal report, including event-confirmed unknown phase',()=>{
+ const prior={score:[0,0],reportedAt:g.date};
+ const game={...g,phase:'unknown',hs:2,as:1,reportedAt:'2026-12-26T17:20:00Z',events:[{kind:'goal',hs:2,as:1,clock:'15:10'},{kind:'goal',hs:1,as:1,clock:'10:00'},{kind:'goal',hs:1,as:0,clock:'02:05'}]};
+ const update=goalUpdate739(prior,game);
+ assert.deepEqual(update.messages.map(m=>m.body),['1 – 0','1 – 1','2 – 1']);
+ assert.equal(goalUpdate739(update.prior,game).message,undefined);
+ assert.equal(goalUpdate739(null,game).message,undefined);
+});
+test('7.39.7: background test is owner-only, delayed and retried after temporary push failure',async()=>{
+ const {sub}=await subscriber(),values=new Map();let alarm,clock=now,sends=0;
+ const storage={get:async k=>structuredClone(values.get(k)),put:async(k,v)=>values.set(k,structuredClone(v)),delete:async k=>values.delete(k),list:async({prefix})=>new Map([...values].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k,structuredClone(v)])),getAlarm:async()=>alarm,setAlarm:async x=>{alarm=x}};
+ const object=new PlayPush739({storage,blockConcurrencyWhile:f=>f()},{},{now:()=>clock,fetcher:async(url,opts)=>{assert.equal(url,sub.endpoint);assert.equal(opts.headers.Urgency,'high');return new Response(null,{status:++sends===1?503:201})}});
+ const call=body=>object.fetch(new Request('https://push.internal/',{method:'POST',body:JSON.stringify({sub,owner:'owner',...body})}));
+ assert.equal((await call({action:'sync',prefs:{goals:['1110112'],watches:[]}})).status,200);
+ assert.equal((await call({action:'test',owner:'other'})).status,409);
+ assert.equal((await call({action:'test'})).status,200);
+ assert.equal((await call({action:'test'})).status,429);
+ await object.alarm();assert.equal(sends,0);
+ clock+=15000;await object.alarm();assert.equal(sends,1);
+ let status=await (await call({action:'status'})).json();assert.equal(status.pending,1);assert.equal(status.test.result,'retry');
+ clock+=15000;await object.alarm();assert.equal(sends,2);
+ status=await (await call({action:'status'})).json();assert.equal(status.pending,0);assert.equal(status.test.result,'ok');
+ clock+=15000;await object.alarm();assert.equal(sends,2);
+});
+test('7.39.7: match-specific lineup and scoreboard use stable view, ordinary squad unchanged',async()=>{
+ const h=await (await app.fetch(new Request('https://test.example/'),{BETA_SWEHOCKEY:'true'})).text();
+ assert.match(h,/\.matchLineup747 \.shirt62/);assert.match(h,/function matchLineup747\(d,g\)/);assert.match(h,/match-live\?match=/);assert.match(h,/const cards=new Map\(\)/);
+ assert.match(h,/drawLines\(p,rows\[sel.value\],team,/);
+ assert.match(h,/Testa mobilnotis/);assert.match(h,/Mobilnotiser av/);
+ new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);
+});

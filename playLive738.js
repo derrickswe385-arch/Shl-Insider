@@ -121,10 +121,17 @@ export async function todayGames738(clubs,fetcher=fetch,now=Date.now(),previous=
  return list.flatMap(x=>x.status==='fulfilled'?x.value:[]);
 }
 export async function live738(req,clubs,fetcher=fetch,now=Date.now()){
- const team=new URL(req.url).searchParams.get('team');
+ const params=new URL(req.url).searchParams,team=params.get('team'),match=params.get('match');
+ if(match!==null&&(!idOK(match)||team!==null))return response({error:'Ogiltig match'},400);
  if(team!==null&&!Object.hasOwn(clubs,team))return response({error:'Okänt lag'},400);
  try{
   let games=await todayGames738(clubs,fetcher,now,team===null);
+  if(match!==null){
+   const g=games.find(x=>x.matchId===match);if(!g)return response({error:'Matchen hittades inte i dagens matchkälla.'},404);
+   if(Date.parse(g.date)>now)return response({game:{...g,phase:'scheduled'},source:'Swehockey',checkedAt:new Date(now).toISOString()});
+   const report=await reports(g,fetcher,now);
+   return response({game:{...g,...report},source:'Swehockey',checkedAt:new Date(now).toISOString()});
+  }
   if(team===null)return response({games,source:'Swehockey'});
   const next=nextScheduled746(games,team,now);
   games=games.filter(g=>[g.home.name,g.away.name].includes(team)&&Date.parse(g.date)<=now&&now-Date.parse(g.date)<5*hour);
