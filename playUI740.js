@@ -138,10 +138,10 @@ function highlight9(){
 }
 `;
 export function enhance740(h){
- const rep=(a,b)=>{if(!h.includes(a))throw Error('7.39.1: saknar markör '+a.slice(0,100));h=h.replace(a,b)};
+ const rep=(a,b)=>{if(!h.includes(a))throw Error('7.39.2: saknar markör '+a.slice(0,100));h=h.replace(a,b)};
  rep('</style><header>',css+'</style><header>');
  const start=h.indexOf('function highlight9(){'),end=h.indexOf('function focusGame9(){',start);
- if(start<0||end<0)throw Error('7.39.1: ljusslinga saknas');
+ if(start<0||end<0)throw Error('7.39.2: ljusslinga saknas');
  h=h.slice(0,start)+ring+h.slice(end);
  rep('function nav22(t){',navigation740+'\nfunction nav22(t){');
  rep("if(location.pathname+location.search+location.hash!==url)history.pushState(null,'',url)\n show(t)","if(active740&&url740()===url){closeLayer740();return}\n const replace=leave740();if(url740()!==url){if(replace)history.replaceState(null,'',url);else history.pushState(null,'',url)}\n show(t)");
@@ -160,6 +160,12 @@ export function enhance740(h){
  rep("history.pushState({fromForum:true},'','/?grupp='+encodeURIComponent(next))","(popup?history.replaceState({fromForum:true},'','/?grupp='+encodeURIComponent(next)):history.pushState({fromForum:true},'','/?grupp='+encodeURIComponent(next)))");
  rep("history.pushState({forum733:after},'',nextUrl);forumHistory733.url=nextUrl","if(popup)history.replaceState({forum733:after},'',nextUrl);else history.pushState({forum733:after},'',nextUrl);forumHistory733.url=nextUrl");
  rep('else save733()\n }\n function reset()', 'else if(popup)history.back();else save733()\n }\n function reset()');
+ // The watch-creation form is an inline popup, not a native dialog. Its inputs stay intact on dismissal.
+ rep("const open=btn(top,'+ Ny bevakning',()=>{box.hidden=!box.hidden;open.setAttribute('aria-expanded',String(!box.hidden));open.textContent=box.hidden?'+ Ny bevakning':'Stäng';if(!box.hidden)input.q.focus()},true)","const open=btn(top,'+ Ny bevakning',()=>{if(box.hidden){box.hidden=false;open.setAttribute('aria-expanded','true');open.textContent='Stäng';menuLayer740(box,open,()=>{box.hidden=true;open.setAttribute('aria-expanded','false');open.textContent='+ Ny bevakning'});input.q.focus()}else closeMenu740(box)},true)");
+ rep("show('Bevakningar')\n}\nfunction record16","if(page==='Bevakningar'){if(active740?.kind==='disclosure')closeLayer740();show('Bevakningar')}else nav22('Bevakningar')\n}\nfunction record16");
+ // Saving an expanded watch editor must also consume its temporary detail history.
+ rep("save();show(page)})\n  btn(f.r,'Ta bort'","save();if(active740?.node===edit)closeLayer740();show(page)})\n  btn(f.r,'Ta bort'");
+ rep("forget16(key);save();show(page)}})","forget16(key);save();if(active740?.node===edit)closeLayer740();show(page)}})");
  // A player opened from a match lineup is a detail within Laget, not a new tab.
  rep("sel.onchange=()=>drawLines(p,rows[sel.value],team,(no,name)=>change('Spelare',{no,name}));sel.onchange();return}","if(pick?.match!=null)sel.value=pick.match;sel.onchange=()=>drawLines(p,rows[sel.value],team,(no,name)=>{const match=sel.value,y=window.scrollY;openView740(()=>{if(out.isConnected){change('Uppställning',{match});restoreScroll740(y)}else show('Laget')});change('Spelare',{no,name})});sel.onchange();return}");
  return h
