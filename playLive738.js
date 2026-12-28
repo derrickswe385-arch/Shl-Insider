@@ -1,6 +1,7 @@
 // Play beta only. Live facts come from the already enabled Swehockey beta source.
 // Daily rows supply match IDs before the season schedule publishes results.
 import {forumRoute,localIso} from './worker.js';
+import {prematchSeconds746,nextScheduled746,PREMATCH_MS746} from './prematch746.js';
 const source='https://stats.swehockey.se';
 const hour=3600000;
 const dayfmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -21,6 +22,7 @@ export function parseDaily738(html,day,clubs){
   if(!league||cells.length<3||!/^\d{2}:\d{2}$/.test(cells[0]))continue;
   const [home,away]=cells[1].split(' - '),id=row.match(/\/Game\/Events\/(\d{7})\b/)?.[1],t=dateStamp(day,cells[0]);
   if(!Object.hasOwn(clubs,home)||!Object.hasOwn(clubs,away)||home===away||!idOK(id)||!Number.isFinite(t))continue;
+  if(/postpon|cancel|inställd|uppskjut|abandon|walk[ -]?over/i.test(cells.slice(2).join(' ')))continue;
   const score=cells[2].match(/^(\d+)\s*-\s*(\d+)$/);
   games.push({matchId:id,id,date:new Date(t).toISOString(),home:{id:clubs[home][0],name:home},away:{id:clubs[away][0],name:away},hs:score?+score[1]:null,as:score?+score[2]:null});
  }
@@ -44,7 +46,7 @@ export function events739(html,g){
   const name=text(raw[3].split(/<span\b/i)[0]).replace(/^\d+\.\s*/,'').slice(0,100);
   if(goal)rows.push({kind:'goal',period,clock,team,player:name,hs:+goal[1],as:+goal[2],strength:goal[3]});
   else if(penalty)rows.push({kind:'penalty',period,clock,team,player:name,minutes:+penalty[1],reason:detail.split('(')[0].trim().slice(0,100),start:interval?.[1]||null,end:interval?.[2]||null});
-  else if(/^(?:Time[ -]?out|Game interrupted|Play stopped)$/i.test(action))rows.push({kind:'stoppage',period,clock,team,player:name});
+  else if(/^(?:TO|Time[ -]?out|Game interrupted|Play stopped)$/i.test(action))rows.push({kind:'stoppage',period,clock,team,player:name});
  }
  return rows.sort((a,b)=>seconds739(b.clock)-seconds739(a.clock)).slice(0,80)
 }
@@ -68,10 +70,10 @@ export function parseReport738(html,g,now=Date.now()){
  const base={matchId:g.matchId,hs:null,as:null,phase:'unknown',period:null,clock:null,reportedAt:Number.isFinite(at)?new Date(at).toISOString():null,sourceUrl:matchUrl(g.matchId),events:[],advantage:null};
  if(!result||!Number.isFinite(at)||at<Date.parse(g.date)||at>now+30000)return base;
  let phase='unknown',period=null,clock=null;
- const tag=lines.find(x=>/^(?:Final Score|(?:[1-3](?:st|nd|rd) period|Overtime|Shootout)|(?:[1-3](?:st|nd|rd) )?(?:period break|intermission)|(?:[1-3](?:st|nd|rd) period (?:ended|end|over))|(?:End of [1-3](?:st|nd|rd) period)|Time[ -]?out|Game interrupted|Play stopped)$/i.test(x));
+ const tag=lines.find(x=>/^(?:Final Score|Game Finished|(?:[1-3](?:st|nd|rd) period|Overtime|Shootout)|(?:[1-3](?:st|nd|rd) )?(?:period break|intermission)|(?:[1-3](?:st|nd|rd) period (?:ended|end|over))|(?:End of [1-3](?:st|nd|rd) period)|Time[ -]?out|Game interrupted|Play stopped)$/i.test(x));
  if(tag){
   period=Number(tag.match(/([1-3])(?:st|nd|rd)/i)?.[1])||null;
-  if(/^Final Score$/i.test(tag))phase='final';
+  if(/^(?:Final Score|Game Finished)$/i.test(tag))phase='final';
   else if(/Time[ -]?out|Game interrupted|Play stopped/i.test(tag))phase='stopped';
   else if(/break|intermission|ended|\bend\b|\bover$/i.test(tag))phase='break';
   else phase='playing';
@@ -98,16 +100,23 @@ async function read(path,ttl,fetcher,now){
  })().finally(()=>pending.delete(path)));
  return pending.get(path);
 }
-async function daily(day,clubs,fetcher,now){
- return parseDaily738(await read('/GamesByDate/'+day+'/ByGroup/90',60,fetcher,now),day,clubs);
+async function daily(day,clubs,fetcher,now,allowStale=false){
+ const path='/GamesByDate/'+day+'/ByGroup/90';
+ try{return parseDaily738(await read(path,60,fetcher,now),day,clubs)}catch(e){
+  // Previously validated fixture identity can locate a read-only chat during a
+  // source outage; never use a stale schedule to authorize a new comment.
+  const saved=memo.get(path);if(!allowStale||!saved||now<saved.at||now-saved.at>48*hour)throw e;
+  return parseDaily738(saved.html,day,clubs);
+ }
 }
 export async function reports(g,fetcher=fetch,now=Date.now()){
  return parseReport738(await read('/Game/Events/'+g.matchId,10,fetcher,now),g,now);
 }
-export async function todayGames738(clubs,fetcher=fetch,now=Date.now(),previous=false){
+export async function todayGames738(clubs,fetcher=fetch,now=Date.now(),previous=false,allowStale=false){
  const dates=[localDay(now)];
+ const nextDay=localDay(now+PREMATCH_MS746);if(!dates.includes(nextDay))dates.push(nextDay);
  if(previous||new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Stockholm',hour:'2-digit',hourCycle:'h23'}).format(new Date(now))<'05')dates.push(localDay(now-24*hour));
- const list=await Promise.allSettled(dates.map(d=>daily(d,clubs,fetcher,now)));
+ const list=await Promise.allSettled(dates.map(d=>daily(d,clubs,fetcher,now,allowStale)));
  if(list.every(x=>x.status==='rejected'))throw Error('Dagens matcher kunde inte hämtas.');
  return list.flatMap(x=>x.status==='fulfilled'?x.value:[]);
 }
@@ -117,13 +126,14 @@ export async function live738(req,clubs,fetcher=fetch,now=Date.now()){
  try{
   let games=await todayGames738(clubs,fetcher,now,team===null);
   if(team===null)return response({games,source:'Swehockey'});
+  const next=nextScheduled746(games,team,now);
   games=games.filter(g=>[g.home.name,g.away.name].includes(team)&&Date.parse(g.date)<=now&&now-Date.parse(g.date)<5*hour);
   games=await Promise.all(games.map(async g=>{
    let report;
    try{report=await reports(g,fetcher,now)}catch{report={phase:'unknown',hs:null,as:null,reportedAt:null,sourceUrl:matchUrl(g.matchId)}}
    return {...g,...report};
   }));
-  return response({games,source:'Swehockey',checkedAt:new Date(now).toISOString()});
+  return response({games,next,source:'Swehockey',checkedAt:new Date(now).toISOString()});
  }catch{return response({error:'Liverapporteringen är tillfälligt otillgänglig.'},503)}
 }
 export async function after738(req,env,clubs,fetcher=fetch,now=Date.now()){
@@ -131,9 +141,22 @@ export async function after738(req,env,clubs,fetcher=fetch,now=Date.now()){
  if(!idOK(id))return response({error:'Ogiltig match.'},400);
  if(!['GET','POST'].includes(req.method))return response({error:'Ogiltig metod.'},405);
  try{
-  const games=await todayGames738(clubs,fetcher,now,true),g=games.find(x=>x.matchId===id);
-  if(!g||Date.parse(g.date)>now||now-Date.parse(g.date)>48*hour)return response({error:'Matchrummet är inte tillgängligt.'},404);
-  const report=await reports(g,fetcher,now);
+  const games=await todayGames738(clubs,fetcher,now,true,req.method==='GET'),g=games.find(x=>x.matchId===id);
+  const starts=Date.parse(g?.date);
+  if(!g||!Number.isFinite(starts)||starts-now>PREMATCH_MS746||now-starts>48*hour)return response({error:'Matchrummet är inte tillgängligt.'},404);
+  // Before puck drop, an actual scheduled daily match authorizes only the ten-minute
+  // pregame window, with an exact server-side cutoff and no persistent final lease.
+  if(starts>now){
+   if(g.hs!=null||g.as!=null||!prematchSeconds746(starts,now))return response({error:'Försnacket är inte tillgängligt.'},404);
+   u.searchParams.set('team',g.home.name);
+   return forumRoute(req,env,u,{id,final:null,phase:'prematch',preUntil:starts});
+  }
+  let report;try{report=await reports(g,fetcher,now)}catch(e){
+   if(req.method!=='GET')throw e;
+   // Match identity is known. The event feed must not be a dependency for reading saved posts.
+   u.searchParams.set('team',g.home.name);
+   return forumRoute(req,env,u,{id,final:null,phase:'unknown',period:null});
+  }
   // Only trusted server-derived phase may authorize writing; no client-supplied time.
   const final=report.phase==='final'?Date.parse(report.reportedAt):null;
   const breakUntil=report.phase==='break'&&(report.period!==3||report.hs===report.as)?Math.min(now+25000,Date.parse(report.reportedAt)+20*60000):null;

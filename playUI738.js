@@ -1,3 +1,4 @@
+import {chat746} from './playChat746.js';
 // Final, Play-only presentation layer. The splash and account flow are retained.
 const css738=String.raw`
 header .toolbar710 .teamIcon738{position:relative;display:grid;place-items:center;flex:none;width:auto;height:auto;min-width:0;min-height:0;padding:0;border:0;border-radius:10px;background:transparent;overflow:visible}
@@ -100,14 +101,10 @@ export function enhance738(h,telegramEnabled){
   replace("!seen.has(x.url)&&seen.add(x.url));clear(meta);","!seen.has(x.url)&&seen.add(x.url)).sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0)||a.url.localeCompare(b.url));clear(meta);");
   replace("const prior=rows()[i]?.url,d=base.value||{};","const prior=i===0?null:rows()[i]?.url,d=base.value||{};");
  }
- // Keep the existing posts, identities, moderation and room selection, but merge IDs
- // from the daily source that are available before the official result.
- replace("Skriv av dig efter slutsignalen – håll det sportsligt. Rummet öppnar i upp till tio minuter när det officiella slutresultatet publicerats.","Snacka hockey under periodpauserna och i upp till tio minuter efter slutsignalen.");
- replace("const d=await schedule();if(!c.isConnected)return;const now=Date.now();const list=d.games.filter(g=>g.matchId","const [season,day]=await Promise.allSettled([schedule(),api('match-live')]);if(season.status==='rejected'&&day.status==='rejected')throw Error('Kunde inte hämta matcher');if(!c.isConnected)return;const now=Date.now();const all=[...new Map([...(season.value?.games||[]),...(day.value?.games||[])].filter(g=>g.matchId).map(g=>[String(g.matchId),g])).values()];const list=all.filter(g=>g.matchId");
- replace("Kontrollerar slutresultatet…","Kontrollerar matchstatus…");
- replace("let home='',closeAt=0,offset=0,busy=false;","let home='',closeAt=0,offset=0,busy=false,phase738=null;");
- replace("status.textContent=left?'Öppet · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' kvar':'Stängt för nya kommentarer';","status.textContent=left?(phase738==='break'?'Periodpaus · chatten är öppen':'Eftersnack · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' kvar'):'Stängt för nya kommentarer';");
- replace("closeAt=data.closeAt||0;if(closeAt)tick();else{status.textContent='Väntar på bekräftat slutresultat.';form.hidden=true}","closeAt=data.closeAt||0;phase738=data.phase;if(closeAt)tick();else{status.textContent=phase738==='playing'?'Matchen pågår · chatten öppnar i periodpausen':'Chatten öppnar vid bekräftad periodpaus eller slutsignal.';form.hidden=true}");
- replace("}catch(e){status.textContent=e.message;form.hidden=true}finally{busy=false}}","}catch(e){closeAt=0;phase738=null;status.textContent=e.message;form.hidden=true}finally{busy=false}}");
+ // Replace only the chat view; preserve the existing server identity and rules flow.
+ const roomStart=h.indexOf('function brak79(){'),roomEnd=h.indexOf('\ntheme79();',roomStart);
+ if(roomStart<0||roomEnd<0)throw Error('7.39.6: matchrum saknas');
+ h=h.slice(0,roomStart)+chat746+h.slice(roomEnd);
+ replace("if(g.matchId&&Date.parse(g.date)<=Date.now())btn(c,'Skitbraket · eftersnack'","if(g.matchId&&Date.parse(g.date)<=Date.now()+600000)btn(c,Date.parse(g.date)>Date.now()?'Skitbraket · försnack':'Skitbraket · matchsnack'");
  return h;
 }

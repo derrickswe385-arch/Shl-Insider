@@ -1,6 +1,14 @@
 // Final beta-only layer. All prior login, team selection, intro, forum and content adapters stay in place.
 import {credits713} from './shortcutCards713.js';
+import {prematchSeconds746} from './prematch746.js';
 const css=String.raw`
+.preMatch746{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin:4px 0 9px;padding:10px 12px;border:1px solid #6ac2e2;border-radius:12px;background:linear-gradient(115deg,#102c45,#07556a);color:#fff;box-shadow:0 2px 6px #071b2b30}
+.preMatch746[hidden]{display:none!important}
+.preMatch746 small{display:block;color:#bcecff;font-weight:650;font-size:11px}
+.preMatch746 .prePair746{display:block;overflow-wrap:anywhere;font-size:15px;line-height:1.28;margin-top:3px}
+.preMatch746 .preClock746{font-size:clamp(23px,6vw,32px);font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1.1;color:#e3fbff}
+.preMatch746 .preRoom746{grid-column:1/-1;width:100%;min-height:36px;border:1px solid #ffffff85;border-radius:8px;background:#ffffff16;color:#fff;font-size:13px;font-weight:750}
+
 .liveArea738 .game739{position:relative;display:grid;gap:4px}
 .game739 .match9{padding-top:27px}
 .game739 .goalBell739{position:absolute;top:7px;right:9px;min-width:40px;min-height:40px;padding:5px;border:1px solid #ffffff70;background:#142a40;color:#fff;border-radius:20px;z-index:2;display:grid;place-items:center}
@@ -56,23 +64,47 @@ function bell739(parent,g,feedback){const b=E('button','',parent);b.type='button
 async function disconnectPush739(){s.device14=false;s.pushConsent739=false;s.goals739=[];try{await enqueuePush739(true)}catch{}s.pushEnabled739=false;save()}
 `;
 const liveClient=String.raw`
+${prematchSeconds746.toString()}
 function matchStatus738(g){
- if(g.phase==='playing')return 'LIVE · '+(g.period?'Period '+g.period:(g.clock?'Match':'Pågående'))+(g.clock?' · '+g.clock:'');
- if(g.phase==='stopped')return 'SPELAVBROTT'+(g.clock?' · '+g.clock:'');
+ if(g.phase==='playing')return 'LIVE · '+(g.period?'Period '+g.period:(g.clock?'Match':'Pågående'));
+ if(g.phase==='stopped')return 'SPELAVBROTT';
  if(g.phase==='break')return 'PERIODPAUS'+(g.period?' · Period '+g.period:'');
  if(g.phase==='final')return 'SLUT';
  return g.hs!=null?'Senast rapporterade resultat':'Matchuppgifter uppdateras';
 }
 function liveCards738(host,candidates,team){
- const now=Date.now();let last=candidates.filter(g=>Date.parse(g.date)<=now&&now-Date.parse(g.date)<5*3600000&&g.hs==null),fingerprint='',busy=false;
+ // Keep the count separate from the live-result renderer, so one-second ticks
+ // never recreate cards, request odds, or generate a new network request.
+ const countdown=E('section','',host);countdown.className='preMatch746';countdown.hidden=true;
+ const description=E('div','',countdown);E('small','Matchstart om',description);
+ const pair=E('b','',description);pair.className='prePair746';
+ const clock=E('strong','',countdown);clock.className='preClock746';clock.setAttribute('role','timer');clock.setAttribute('aria-live','off');
+ let next746=null,offset746=0;
+ const preRoom=btn(countdown,'🔥 Skitbraket · Försnack är öppet',()=>{
+  if(next746&&prematchSeconds746(next746.date,Date.now()+offset746)){
+   brakWanted79=String(next746.matchId);nav22('Skitbraket')
+  }
+ });preRoom.className='preRoom746';
+ host=E('div','',host);
+ function tick746(){
+  const left=next746?prematchSeconds746(next746.date,Date.now()+offset746):0;
+  countdown.hidden=!left;
+  if(!left)return;
+  pair.textContent=next746.home.name+' – '+next746.away.name;
+  clock.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+ }
+ const now=Date.now();let fetched746=0,last=candidates.filter(g=>Date.parse(g.date)<=now&&now-Date.parse(g.date)<5*3600000&&g.hs==null),fingerprint='',busy=false;
  function draw(games,failed=false){
   if(!host.isConnected)return;
   const key=JSON.stringify([games,failed]);if(key===fingerprint)return;fingerprint=key;
   const opened=new Set([...host.querySelectorAll('details[open]')].map(e=>e.dataset.match));clear(host);
-  if(games.length)E('h3','Pågående matcher',host).style.margin='4px 0';
+  if(games.length)E('h3',games.every(g=>g.phase==='final')?'Senaste matchresultat':'Pågående matcher',host).style.margin='4px 0';
   for(const g of games){
    const wrap=E('div','',host);wrap.className='game739';if(g.matchId)wrap.id='match739-'+g.matchId;
    match9(wrap,{...g,liveStatus738:matchStatus738(g),liveActive738:g.phase==='playing'});
+   if(g.phase!=='final'&&(g.clock||g.events?.[0]?.clock)){
+    const time=E('small',(g.clock?'Senast rapporterad matchtid: ':'Senaste registrerade händelse: ')+(g.clock||g.events[0].clock),wrap);time.className='creditLine738';time.title='Källan levererar matchrapporter, inte en kontinuerlig matchklocka.';
+   }
    const feedback=E('small','',wrap);feedback.role='status';feedback.className='creditLine738';
    if(g.matchId&&g.phase!=='final')bell739(wrap,g,feedback);
    if(g.advantage&&g.phase==='playing'){
@@ -93,15 +125,21 @@ function liveCards738(host,candidates,team){
  }
  draw(last);
  async function update(){
-  if(!host.isConnected||busy||document.hidden)return;busy=true;
+  if(!host.isConnected||busy||document.hidden)return;busy=true;fetched746=Date.now();
   try{
+   const sent746=Date.now();
    const data=await api('match-live?team='+encodeURIComponent(team));if(!host.isConnected||s.team!==team)return;
+   const received746=Date.now(),server746=Date.parse(data.checkedAt);
+   offset746=Number.isFinite(server746)?server746-(sent746+received746)/2:0;
+   next746=data.next&&/^\d{7}$/.test(data.next.matchId||'')&&data.next.hs==null&&data.next.as==null&&[data.next.home?.name,data.next.away?.name].includes(team)?data.next:null;
+   tick746();
    const source=(data.games||[]).filter(g=>g.phase!=='final'||Date.now()-Date.parse(g.reportedAt)<600000);
    last=source;draw(last);
-  }catch{draw(last.map(g=>({...g,phase:'unknown',clock:null,advantage:null})),true)}finally{busy=false}
+  }catch{next746=null;tick746();draw(last.map(g=>({...g,phase:'unknown',clock:null,advantage:null})),true)}finally{busy=false}
  }
  update();
- const timer=setInterval(()=>{if(!host.isConnected)return clearInterval(timer);update()},15000);
+ const timer=setInterval(()=>{if(!host.isConnected){clearInterval(timer);clearInterval(seconds746);return}if(Date.now()-fetched746>=(last.some(g=>g.phase!=='final')?10000:15000))update()},1000);
+ const seconds746=setInterval(()=>{if(!host.isConnected){clearInterval(timer);clearInterval(seconds746);return}tick746()},1000);
 }
 `;
 export function enhance739(h,dataApproved){

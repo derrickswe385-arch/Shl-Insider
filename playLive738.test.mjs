@@ -58,3 +58,92 @@ test('raw Swedish HTML entities are decoded before comparing club identity',()=>
  assert.deepEqual(parseDaily738(raw,'2026-12-26',clubs),[game]);
  assert.equal(parseReport738(report().replace('Färjestad','F&#228;rjestad').replace('Björklöven','Bj&ouml;rkl&#246;ven'),game,now).phase,'break');
 });
+
+test('7.39.6: countdown source includes the nearest upcoming favorite game without pretending it is live',async()=>{
+ const before=Date.parse('2026-12-26T16:50:00Z');
+ const fetcher=async u=>{assert.ok(!u.includes('/Events/'),'no report fetch before start');return new Response(daily())};
+ const res=await live738(new Request(url+'/api/match-live?team='+encodeURIComponent('Färjestad BK')),clubs,fetcher,before);
+ assert.equal(res.status,200);const data=await res.json();
+ assert.deepEqual(data.games,[]);assert.equal(data.next.matchId,game.matchId);assert.equal(data.next.date,game.date);
+ assert.equal(data.checkedAt,new Date(before).toISOString());
+});
+
+test('7.39.6: verified schedule allows pregame room at ten minutes, denies earlier and ignores forged lease',async()=>{
+ const start=Date.parse(game.date),payloads=[];
+ const env={FORUM:{idFromName:t=>t,get:t=>({fetch:async(_,opts)=>{const b=JSON.parse(opts.body);payloads.push(b);return Response.json(b.team==='Grupper'?{nick:''}:{posts:[],closeAt:0})}})}};
+ const fetcher=async u=>{assert.ok(!u.includes('/Events/'),'pregame needs no live report');return new Response(daily(u.includes('2026-12-25')?'2026-12-25':'2026-12-26'))};
+ const post=()=>new Request(url+'/api/after-match?match=1110112',{method:'POST',headers:{Origin:url,'Content-Type':'application/json',Cookie:'__Host-fan=11111111-2222-3333-4444-555555555555'},body:JSON.stringify({action:'post',nick:'Test',body:'Försnack',rulesVersion:'2026-12-22b',afterMatch79:{id:'7654321',preUntil:start+99999999,phase:'prematch'}})});
+ let res=await after738(post(),env,clubs,fetcher,start-600001);
+ assert.equal(res.status,404);assert.equal(payloads.length,0);
+ res=await after738(post(),env,clubs,fetcher,start-600000);assert.equal(res.status,200,await res.clone().text());
+ assert.deepEqual(payloads.find(x=>x.team==='Färjestad BK').payload.afterMatch79,{id:game.matchId,final:null,phase:'prematch',preUntil:start});
+});
+
+test('7.39.6: forum enforces the real pregame deadline and existing pause/final windows separately',async()=>{
+ const db=new DatabaseSync(':memory:');const sql={exec(q,...args){if(args.length||/^\s*(SELECT|PRAGMA)/i.test(q))return {toArray:()=>db.prepare(q).all(...args)};db.exec(q);return {toArray:()=>[]}}};
+ const forum=new HockeyForum({storage:{sql}}),clock=Date.now(),mid='1110998';
+ const send=(payload)=>forum.fetch(new Request('https://forum.internal/',{method:'POST',body:JSON.stringify({team:'Färjestad BK',who:'fan-test',bucket:'test',payload})}));
+ const lease={id:mid,phase:'prematch',preUntil:clock+550000};
+ let res=await send({action:'list',afterMatch79:lease}),data=await res.json();assert.equal(data.phase,'prematch');assert.equal(data.closeAt,lease.preUntil);
+ assert.equal(db.prepare('SELECT count(*) AS n FROM matchWindows79 WHERE mid=?').get(mid).n,0);
+ res=await send({action:'post',nick:'Test',body:'Inför matchen',afterMatch79:lease});assert.equal(res.status,200,await res.clone().text());
+ res=await send({action:'post',nick:'Test',body:'För tidigt',afterMatch79:{id:mid,phase:'prematch',preUntil:Date.now()+620000}});assert.equal(res.status,403);
+ res=await send({action:'post',nick:'Test',body:'Efter start',afterMatch79:{id:mid,phase:'prematch',preUntil:Date.now()-1}});assert.equal(res.status,403);
+ res=await send({action:'post',nick:'Test',body:'Under spel',afterMatch79:{id:mid,phase:'playing'}});assert.equal(res.status,403);
+ res=await send({action:'list',afterMatch79:{id:mid,phase:'break',breakUntil:Date.now()+25000}});data=await res.json();assert.ok(data.closeAt>Date.now());assert.ok(data.posts.some(p=>p.body==='Inför matchen'));
+ const final=Date.now();res=await send({action:'list',afterMatch79:{id:mid,phase:'final',final}});assert.equal((await res.json()).closeAt,final+600000);db.close();
+});
+
+test('7.39.6: compact local second-timer, exact ten-minute boundaries and prematch room are rendered',async()=>{
+ const {prematchSeconds746,nextScheduled746}=await import('./prematch746.js');
+ const t=Date.parse(game.date);
+ assert.equal(prematchSeconds746(t,t-600001),0);
+ assert.equal(prematchSeconds746(t,t-600000),600);
+ assert.equal(prematchSeconds746(t,t-599000),599);
+ assert.equal(prematchSeconds746(t,t-1),1);
+ assert.equal(prematchSeconds746(t,t),0);
+ assert.equal(prematchSeconds746(t,t+1),0);
+ assert.equal(prematchSeconds746('invalid',t),0);
+ assert.equal(nextScheduled746([{...game,hs:1,as:0},game],game.home.name,t-10000).matchId,game.matchId);
+ const r=await app.fetch(new Request(url+'/'),{PLAY_SPORT_DATA_APPROVED:'true'});assert.equal(r.status,200);const h=await r.text();
+ for(const x of ['preMatch746','Matchstart om','Skitbraket · Försnack är öppet','prematchSeconds746','verifiedUpcoming746','Försnack · ','role\',\'timer'])assert.ok(h.includes(x),x);
+ assert.match(h,/const seconds746=setInterval\([^\n]*1000\)/);
+ assert.match(h,/clearInterval\(seconds746\)/);
+});
+
+test('7.39.6: real Swehockey Game Finished status and TO event are recognized, never a fake ticking clock',()=>{
+ const raw=report('Game Finished').replace('<div>16:31</div>','<div>Spectators: 6310</div>');
+ const final=parseReport738(raw,game,now);
+ assert.equal(final.phase,'final');assert.equal(final.clock,null);
+ const live=report('3rd period').replace('<div>16:31</div>','')+'<table><tr><th><h3>3rd period</h3></th></tr><tr><td>59:14</td><td>TO</td><td>FBK</td><td></td><td>Timeout</td></tr></table>';
+ const event=parseReport738(live,game,now);assert.equal(event.clock,null);assert.equal(event.events[0].kind,'stoppage');assert.equal(event.events[0].clock,'59:14');
+});
+
+test('7.39.6: saved comments are readable even if the event report is temporarily unavailable; writing remains gated',async()=>{
+ const t=Date.parse('2026-12-26T19:00:00Z'),payloads=[];
+ const env={FORUM:{idFromName:t=>t,get:t=>({fetch:async(_,opts)=>{const b=JSON.parse(opts.body);payloads.push(b);return Response.json(b.team==='Grupper'?{nick:''}:{team:b.team,posts:[{id:1,body:'Tidigare sparat'}],closeAt:0})}})}};
+ const fetcher=async u=>{if(u.includes('/Events/'))throw Error('Källan nere');return new Response(daily(u.includes('2026-12-25')?'2026-12-25':'2026-12-26'))};
+ const res=await after738(new Request(url+'/api/after-match?match=1110112'),env,clubs,fetcher,t);
+ assert.equal(res.status,200);assert.equal((await res.json()).posts[0].body,'Tidigare sparat');assert.equal(payloads.at(-1).payload.afterMatch79.phase,'unknown');
+ const write=await after738(new Request(url+'/api/after-match?match=1110112',{method:'POST',headers:{Origin:url,'Content-Type':'application/json'},body:'{}'}),env,clubs,fetcher,t);
+ assert.equal(write.status,503);
+});
+
+test('7.39.6: chat UI preserves stored write during an old GET and schedule outage',async()=>{
+ const {chat746}=await import('./playChat746.js'),vm=await import('node:vm');
+ class Node {
+  constructor(tag,txt='',parent){this.tag=tag;this.textContent=txt;this.children=[];this.isConnected=true;this.value='';this.hidden=false;this.style={};this.className='';if(parent)parent.children.push(this)}
+ }
+ const nodes=[],main=new Node('main'),E=(tag,txt,p)=>{const n=new Node(tag,txt,p);nodes.push(n);return n},card=p=>E('section','',p),clear=n=>{n.children=[];n.textContent=''},btn=(p,label,click)=>{const n=E('button',label,p);n.click=click;return n},deep=(n)=>[n.textContent,...n.children.flatMap(deep)];
+ const t=Date.parse(game.date)+3600000,roomData={team:game.home.name,serverNow:t,closeAt:t+10000,phase:'break',posts:[]},saved={...roomData,posts:[{id:10,nick:'Test',body:'Sparad kommentar',ts:t,mine:true}]};
+ const options=new Map();let seq=0,down=false,oldResolve,polls=0;
+ function api(path,opts){if(path==='match-live')return down?Promise.reject(Error('offline')):Promise.resolve({games:[game]});if(opts?.method==='POST')return Promise.resolve(saved);if(++polls===1)return Promise.resolve(roomData);return new Promise(r=>oldResolve=r)}
+ const context={E,card,clear,btn,text:(p,v)=>E('p',v,p),row:p=>E('div','',p),date:v=>String(v),main,s:{team:game.home.name},brakWanted79:game.matchId,api,apiRequest739:api,schedule:()=>down?Promise.reject(Error('offline')):Promise.resolve({games:[game]}),sessionStorage:{getItem:()=>'',setItem(){}},Date:{now:()=>context.time,parse:Date.parse},time:t,document:{hidden:false},setInterval:(cb,ms)=>{options.set(++seq,{cb,ms});return seq},clearInterval:id=>options.delete(id),rulesPayload717:p=>p,confirm:()=>true};
+ vm.runInNewContext(chat746+'\nbrak79()',context);await new Promise(r=>setImmediate(r));
+ assert.ok(deep(main).includes('Inga kommentarer ännu.'));
+ context.time+=6000;const roomPoll=[...options.values()].find(x=>x.ms===1000);roomPoll.cb();await new Promise(r=>setImmediate(r));assert.equal(typeof oldResolve,'function');
+ nodes.find(n=>n.tag==='textarea').value='Sparad kommentar';nodes.find(n=>n.tag==='input').value='Test';await nodes.find(n=>n.textContent==='Skicka').click();
+ assert.ok(deep(main).includes('Sparad kommentar'));assert.ok(deep(main).includes('Kommentar sparad.'));
+ oldResolve(roomData);await new Promise(r=>setImmediate(r));assert.ok(deep(main).includes('Sparad kommentar'),'older GET cannot erase committed comment');
+ down=true;[...options.values()].find(x=>x.ms===30000).cb();await new Promise(r=>setImmediate(r));assert.ok(deep(main).includes('Sparad kommentar'),'schedule failure cannot clear the room');
+});

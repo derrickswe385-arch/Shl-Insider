@@ -1,6 +1,6 @@
 // Final beta-only UI patch: one icy puck lap around the team name and consistent view history.
 import {iceCss743,iceClient743} from './playIce743.js';
-import {SLAP_SPRITE_PATH745} from './slapSprite745.js';
+import {SLAP_SPRITE_PATH746} from './slapSprite746.js';
 export const navigation740=String.raw`
 let active740=null,sequence740=0,closing740=false;
 const session740=Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -119,7 +119,7 @@ document.addEventListener('click',event=>{
 `;
 export function enhance740(h){
  const rep=(a,b)=>{if(!h.includes(a))throw Error('7.39.2: saknar markör '+a.slice(0,100));h=h.replace(a,b)};
- rep('<style>','<link rel="preload" as="image" media="(prefers-reduced-motion: no-preference)" href="'+SLAP_SPRITE_PATH745+'"><style>');
+ rep('<style>','<link rel="preload" as="image" media="(prefers-reduced-motion: no-preference)" href="'+SLAP_SPRITE_PATH746+'"><style>');
  rep('</style><header>',iceCss743+'</style><header>');
  const start=h.indexOf('function highlight9(){'),end=h.indexOf('function focusGame9(){',start);
  if(start<0||end<0)throw Error('7.39.2: ljusslinga saknas');

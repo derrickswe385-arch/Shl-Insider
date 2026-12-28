@@ -1,5 +1,5 @@
 // A small, self-contained, one-shot Hockeysurr animation. No changes to the selector layout.
-import {SLAP_SPRITE_PATH745} from './slapSprite745.js';
+import {SLAP_SPRITE_PATH746} from './slapSprite746.js';
 export const ICE_DURATION743=3000;
 export function icePath743(width,height,corner,startX){
  const left=2,top=2,right=width-2,bottom=height-2;
@@ -16,14 +16,14 @@ export function icePhase743(elapsed){
  // This function is serialized into the browser script. Avoid named nested
  // functions/closures which a Worker bundler can wrap in server-only helpers.
  const t=Math.max(0,elapsed);
- return {frame:Math.min(24,Math.floor(t/50)),puck:t>=750,progress:Math.max(0,Math.min(1,(t-750)/1720)),opacity:Math.max(0,Math.min(1,t/120))*Math.max(0,Math.min(1,(3000-t)/530)),skaterOpacity:Math.max(0,Math.min(1,t/120))*Math.max(0,Math.min(1,(2100-t)/600)),done:t>=3000};
+ return {frame:Math.min(9,Math.floor(t/100)),puck:t>=600,progress:Math.max(0,Math.min(1,(t-600)/1870)),opacity:Math.max(0,Math.min(1,t/120))*Math.max(0,Math.min(1,(3000-t)/530)),skaterOpacity:Math.max(0,Math.min(1,t/120))*Math.max(0,Math.min(1,(1800-t)/450)),done:t>=3000};
 }
 export function icePlacement743(button,viewport,corner=11){
- // The 3D-rendered contact point was projected into the fixed camera frame.
+ // The contact point is immediately in front of the broad blade face in frame 6.
  // Keep the puck directly at the blade toe; move the release point along the
  // lower rail if the screen is too narrow to fit the backswing on the right.
- const contactX=.275660485,contactY=.901176043;
- const size=Math.min(88,Math.max(58,button.height*2),Math.max(42,viewport-8),Number.isFinite(button.top)?Math.max(40,(button.top+button.height)/contactY):88);
+ const contactX=.267,contactY=.99;
+ const size=Math.min(72,Math.max(52,button.height*1.35),Math.max(42,viewport-8),Number.isFinite(button.top)?Math.max(40,(button.top+button.height)/contactY):72);
  const r=Math.max(2,Math.min(corner,(button.width+4)/2,(button.height+4)/2));
  const startX=Math.max(2+r,Math.min(button.width+6-r,viewport-button.left-(1-contactX)*size));
  return {width:size,height:size,startX,left:startX-4-contactX*size,top:button.height+2-contactY*size};
@@ -33,7 +33,7 @@ export const iceCss743=String.raw`
 #teamButton737>span:nth-child(2){flex:none;color:#b8cadd}
 #teamButton737>.iceTrack743{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);overflow:visible;pointer-events:none;z-index:5}
 #teamButton737>.iceAthlete743{position:absolute;display:block;margin:0;padding:0;pointer-events:none;z-index:6;will-change:opacity;filter:drop-shadow(0 1px 1.5px #071622a0)}
-.iceAthlete743>.icePose743{position:absolute;inset:0;display:block;pointer-events:none;background-image:url('${SLAP_SPRITE_PATH745}');background-size:500% 500%;background-repeat:no-repeat}
+.iceAthlete743>.icePose743{position:absolute;inset:0;display:block;pointer-events:none;background-image:url('${SLAP_SPRITE_PATH746}');background-size:500% 200%;background-repeat:no-repeat}
 .iceTrack743 .iceWake743{fill:none;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1.8px #8cd9ff)}
 .iceTrack743 .iceCrystal743{fill:#e2f8ff;stroke:none}
 @media(prefers-reduced-motion:reduce){.iceTrack743,.iceAthlete743{display:none!important}}
@@ -104,9 +104,9 @@ function startIce743(){
   if(stopped||!button.isConnected){stop();return}
   const elapsed=now-start,phase=icePhase743(elapsed);
   if(phase.done){stop();return}
-  if(frame!==phase.frame){frame=phase.frame;pose.style.backgroundPosition=((frame%5)*25)+'% '+(Math.floor(frame/5)*25)+'%';athlete.setAttribute('data-shot-frame',String(frame))}
+  if(frame!==phase.frame){frame=phase.frame;pose.style.backgroundPosition=((frame%5)*25)+'% '+(Math.floor(frame/5)*100)+'%';athlete.setAttribute('data-shot-frame',String(frame))}
   athlete.style.opacity=String(phase.skaterOpacity);svg.style.opacity=String(phase.opacity);
-  // Puck stays on the ice at the stick contact point until the rendered impact (frame 15).
+  // Puck stays on the ice at the stick contact point until the rendered impact (frame 6).
   const u=phase.progress,p=point(u);
   puck.setAttribute('transform','translate('+p.x.toFixed(2)+' '+p.y.toFixed(2)+')');puck.setAttribute('opacity','1');puck.setAttribute('data-released',phase.puck?'true':'false');
   if(phase.puck){
