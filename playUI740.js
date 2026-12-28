@@ -1,11 +1,6 @@
-// Final beta-only UI patch: one red lap around the team name and a consistent view history.
-const css=String.raw`
-#teamButton737{position:relative;overflow:visible}
-#teamButton737 .teamOrbit740{position:absolute;inset:-3px;width:calc(100% + 6px);height:calc(100% + 6px);pointer-events:none;overflow:visible;z-index:3}
-.teamOrbit740 rect{fill:none;stroke:#ff2946;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 3px #ff2946);stroke-dasharray:13 87;animation:teamLap740 1.65s linear 1 forwards}
-@keyframes teamLap740{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
-@media(prefers-reduced-motion:reduce){.teamOrbit740{display:none!important}}
-`;
+// Final beta-only UI patch: one icy puck lap around the team name and consistent view history.
+import {iceCss743,iceClient743} from './playIce743.js';
+import {ICE_SPRITE_PATH743} from './iceSprite743.js';
 export const navigation740=String.raw`
 let active740=null,sequence740=0,closing740=false;
 const session740=Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -122,27 +117,13 @@ document.addEventListener('click',event=>{
  setTimeout(()=>{if(details.open&&details.isConnected)menuLayer740(details,summary,()=>{details.open=false})},0)
 },true);
 `;
-const ring=String.raw`
-function highlight9(){
- if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const button=$('teamButton737');if(!button)return;
- clearTimeout(glowTimer713);button.querySelector('.teamOrbit740')?.remove();
- const b=button.getBoundingClientRect(),width=b.width+6,height=b.height+6;
- if(width<12||height<12)return;
- const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),rect=document.createElementNS(ns,'rect');
- svg.setAttribute('class','teamOrbit740');svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.setAttribute('aria-hidden','true');
- const radius=parseFloat(getComputedStyle(button).borderTopLeftRadius)||12;
- for(const [key,val] of Object.entries({x:1.5,y:1.5,width:width-3,height:height-3,rx:radius+1.5,pathLength:100}))rect.setAttribute(key,val);
- svg.append(rect);button.append(svg);
- glowTimer713=setTimeout(()=>svg.remove(),1650)
-}
-`;
 export function enhance740(h){
  const rep=(a,b)=>{if(!h.includes(a))throw Error('7.39.2: saknar markör '+a.slice(0,100));h=h.replace(a,b)};
- rep('</style><header>',css+'</style><header>');
+ rep('<style>','<link rel="preload" as="image" media="(prefers-reduced-motion: no-preference)" href="'+ICE_SPRITE_PATH743+'"><style>');
+ rep('</style><header>',iceCss743+'</style><header>');
  const start=h.indexOf('function highlight9(){'),end=h.indexOf('function focusGame9(){',start);
  if(start<0||end<0)throw Error('7.39.2: ljusslinga saknas');
- h=h.slice(0,start)+ring+h.slice(end);
+ h=h.slice(0,start)+iceClient743+h.slice(end);
  rep('function nav22(t){',navigation740+'\nfunction nav22(t){');
  rep("if(location.pathname+location.search+location.hash!==url)history.pushState(null,'',url)\n show(t)","if(active740&&url740()===url){closeLayer740();return}\n const replace=leave740();if(url740()!==url){if(replace)history.replaceState(null,'',url);else history.pushState(null,'',url)}\n show(t)");
  rep("window.addEventListener('popstate',()=>{\n const route=route22()", "window.addEventListener('popstate',()=>{\n if(back740())return;\n const route=route22()");

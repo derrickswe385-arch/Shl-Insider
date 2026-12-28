@@ -14,11 +14,11 @@ function setup(tab='Nyheter'){
  function flush(){assert.ok(pending>0);pending--;return back()}
  return {ctx,run,history,back,flush,log,listeners,get cursor(){return cursor},get pending(){return pending}}
 }
-test('7.39.2: final Play UI ring uses red normalized SVG path, a single lap and team name only; intro is retained',async()=>{
+test('7.39.3: intro, one-tap team chooser and dialogs remain integrated with the icy replacement',async()=>{
  const h=await (await app.fetch(new Request('https://test.example/'))).text();
- assert.match(h,/Version 7\.39\.2/);const ring=h.slice(h.indexOf('function highlight9(){'),h.indexOf('function focusGame9(){'));
- assert.match(ring,/\$\('teamButton737'\)/);assert.doesNotMatch(ring,/teamIcon738|orbit738/);
- assert.match(ring,/pathLength:100/);assert.match(h,/stroke:#ff2946/);assert.match(h,/teamLap740 1\.65s linear 1/);assert.match(h,/stroke-dashoffset:-100/);
+ assert.match(h,/Version 7\.39\.3/);const ring=h.slice(h.indexOf('function highlight9(){'),h.indexOf('function focusGame9(){'));
+ assert.match(ring,/\$\('teamButton737'\)/);assert.doesNotMatch(ring,/teamIcon738|orbit738|teamOrbit740/);
+ assert.match(ring,/icePlayed743/);assert.match(h,/iceTrack743/);assert.match(h,/iceAthlete743/);assert.doesNotMatch(h,/teamLap740/);
  assert.match(h,/overlay\.remove\(\);highlight9\(\);onFinish/);assert.match(ring,/prefers-reduced-motion/);
  assert.equal((h.match(/\.showModal\(\)/g)||[]).length,1);assert.equal((h.match(/openDialog740\((?:d|dialog)\)/g)||[]).length,8);
 });
