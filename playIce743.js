@@ -12,9 +12,10 @@ export function icePath743(width,height,corner){
   +' V '+(bottom-r)+' A '+r+' '+r+' 0 0 1 '+(right-r)+' '+bottom+' Z';
 }
 export function icePhase743(elapsed){
- const clamp=v=>Math.max(0,Math.min(1,v));
+ // This function is serialized into the browser script. Avoid named nested
+ // functions/closures which a Worker bundler can wrap in server-only helpers.
  const t=Math.max(0,elapsed);
- return {frame:t<210?0:t<430?1:2,puck:t>=430,progress:clamp((t-430)/1740),opacity:clamp(t/130)*clamp((2700-t)/530),done:t>=2700};
+ return {frame:t<210?0:t<430?1:2,puck:t>=430,progress:Math.max(0,Math.min(1,(t-430)/1740)),opacity:Math.max(0,Math.min(1,t/130))*Math.max(0,Math.min(1,(2700-t)/530)),done:t>=2700};
 }
 export function icePlacement743(button,viewport){
  const height=Math.min(54,Math.max(30,button.height*1.17));
