@@ -13,6 +13,7 @@ const css=String.raw`
 .matchLineup747 h3{margin:7px 0 4px;font-size:14px}
 .matchLineup747 .teamTabs747{display:flex;gap:5px;margin:4px 0 7px}
 .matchLineup747 .teamTabs747 button{flex:1}
+.matchLineup747 .kitNote748{display:block;font-size:11px;margin:2px 0 6px}
 .matchScore747{position:relative;padding:10px;border:1px solid var(--line);border-radius:11px;margin:8px 0}
 .matchScore747 h3{font-size:clamp(25px,7vw,35px);margin:5px 0;font-variant-numeric:tabular-nums}
 .matchScore747 small{display:block;margin:3px 0}
@@ -23,16 +24,21 @@ const matchUI=String.raw`
 function matchLineup747(d,g){
  const p=E('section','',d);p.className='matchLineup747';E('h3','Matchens laguppställningar',p);
  const tabs=E('div','',p);tabs.className='teamTabs747';
- const panel=E('div','',p);let selected=g.home.name,rosters=null,loading=false;
+ const panel=E('div','',p);let selected=g.home.name,rosters=null,kits={},sameColor=false,loading=false;
  const buttons=new Map();
  function draw(){
   for(const [name,b] of buttons){b.classList.toggle('active',name===selected);b.setAttribute('aria-pressed',String(name===selected))}
   clear(panel);
-  const own=TEAMS[CLUBS[selected]?.[0]];const home=selected===g.home.name;
-  // Team-specific jersey colours, not the favourite team's inherited CSS variables.
-  panel.style.setProperty('--club',home?'#'+(own?.[0]||'172e45'):'#e9edf1');
-  panel.style.setProperty('--trim','#'+(home?(own?.[1]||'9babbb'):(own?.[0]||'172e45')));
-  panel.style.setProperty('--shirtText747',home?'#fff':'#172a40');
+  const own=TEAMS[CLUBS[selected]?.[0]],kit=kits[selected];
+  // Use only match protocol's colour if available; otherwise use labelled club colours.
+  const base=kit?.hex||'#'+(own?.[0]||'172e45');
+  const trim='#'+(own?.[1]||'9babbb');
+  const rgb=base.slice(1).match(/../g).map(x=>parseInt(x,16));
+  const light=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>155;
+  panel.style.setProperty('--club',base);panel.style.setProperty('--trim',trim);
+  panel.style.setProperty('--shirtText747',light?'#162438':'#fff');
+  const color=E('small',kit?'Matchprotokoll: '+kit.label+(sameColor?' · båda lagen har samma angivna färg':''):'Lagfärg · matchställ ej angivet',panel);
+  color.className='kitNote748';color.title=kit?'Färg enligt Swehockeys laguppställning. Exakt design och eventuellt tröjbyte kan avvika.':'Visar lagets grundfärg, inte ett verifierat matchställ.';
   if(!rosters){text(panel,loading?'Hämtar uppställning…':'Uppställningen kunde inte hämtas.');return}
   if(!rosters[selected]){text(panel,'Ingen publicerad uppställning för '+selected+'.');return}
   formation62(panel,rosters[selected],selected);
@@ -41,7 +47,7 @@ function matchLineup747(d,g){
  }
  for(const team of [g.home,g.away]){const b=btn(tabs,team.name,()=>{selected=team.name;draw()});buttons.set(team.name,b)}
  loading=true;draw();
- api('lines?id='+g.matchId).then(v=>{if(!p.isConnected)return;rosters=v;loading=false;draw()}).catch(()=>{if(!p.isConnected)return;loading=false;draw()})
+ api('match-lineup?id='+g.matchId).then(v=>{if(!p.isConnected)return;if(v.matchId!==String(g.matchId)||v.home!==g.home.name||v.away!==g.away.name)throw Error('Fel match');rosters=v.teams;kits=v.kits||{};sameColor=!!v.sameColor;loading=false;draw()}).catch(async()=>{if(!p.isConnected)return;try{rosters=await api('lines?id='+g.matchId)}catch{}if(!p.isConnected)return;loading=false;draw()})
 }
 function modal(g){
  const initial={...g},starts=Date.parse(g.date);let timer=null,busy=false,done=false;

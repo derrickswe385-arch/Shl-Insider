@@ -1,6 +1,6 @@
 // Play beta only. Live facts come from the already enabled Swehockey beta source.
 // Daily rows supply match IDs before the season schedule publishes results.
-import {forumRoute,localIso} from './worker.js';
+import {forumRoute,localIso,lineups} from './worker.js';
 import {prematchSeconds746,nextScheduled746,PREMATCH_MS746} from './prematch746.js';
 const source='https://stats.swehockey.se';
 const hour=3600000;
@@ -99,6 +99,40 @@ async function read(path,ttl,fetcher,now){
   if(memo.size>60)memo.clear();memo.set(path,{at:now,html});return html;
  })().finally(()=>pending.delete(path)));
  return pending.get(path);
+}
+// Match-specific colours are published alongside the official lineup. They
+// are source declarations, not an inference from home/away or jersey photos.
+const colors748=Object.freeze({
+ red:['röd','#a91e33'],green:['grön','#006a48'],white:['vit','#f4f3ef'],
+ black:['svart','#202126'],blue:['blå','#174a91'],'dark blue':['mörkblå','#142b53'],
+ 'light blue':['ljusblå','#79bce8'],navy:['marinblå','#142b53'],
+ yellow:['gul','#f3c82c'],orange:['orange','#e76e26'],grey:['grå','#9097a1'],
+ gray:['grå','#9097a1'],purple:['lila','#65358b'],brown:['brun','#664437'],
+ pink:['rosa','#e874a6'],gold:['guld','#d2a849']
+});
+export function matchLineupData748(html,clubs){
+ const headers=[...html.matchAll(/<h3\b[^>]*>([\s\S]*?)<\/h3>/gi)].map(m=>text(m[1]));
+ if(!headers.includes('SHL'))throw Error('Fel serie');
+ const display=[...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)].map(m=>text(m[1]));
+ const pair=display.map(x=>x.split(' - ')).find(x=>x.length===2&&x[0]!==x[1]&&x.every(t=>Object.hasOwn(clubs,t)));
+ if(!pair)throw Error('Matchens lag saknas');
+ const roster=lineups(html),teams={},kits={};
+ for(const name of pair){
+  if(Object.hasOwn(roster,name))teams[name]=roster[name];
+  const titles=headers.filter(x=>x===name||x.startsWith(name+' ('));
+  if(titles.length!==1)continue;
+  const raw=titles[0].slice(name.length).trim().match(/^\(([a-z ]{2,24})\)$/i)?.[1]?.trim().toLowerCase();
+  if(raw&&Object.hasOwn(colors748,raw)){const [label,hex]=colors748[raw];kits[name]={label,hex,raw}}
+ }
+ return {teams,kits,home:pair[0],away:pair[1],sameColor:!!kits[pair[0]]&&!!kits[pair[1]]&&kits[pair[0]].hex===kits[pair[1]].hex};
+}
+export async function matchLineups748(req,clubs,fetcher=fetch,now=Date.now()){
+ const id=new URL(req.url).searchParams.get('id');if(!idOK(id))return response({error:'Ogiltig match'},400);
+ if(req.method!=='GET')return response({error:'Ogiltig metod'},405);
+ try{
+  const data=matchLineupData748(await read('/Game/LineUps/'+id,120,fetcher,now),clubs);
+  return response({...data,matchId:id,source:'Swehockey',sourceUrl:source+'/Game/LineUps/'+id});
+ }catch{return response({error:'Matchuppställningen kunde inte hämtas.'},503)}
 }
 async function daily(day,clubs,fetcher,now,allowStale=false){
  const path='/GamesByDate/'+day+'/ByGroup/90';

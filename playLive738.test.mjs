@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {parseDaily738,parseReport738,live738,after738} from './playLive738.js';
+import {parseDaily738,parseReport738,live738,after738,matchLineupData748,matchLineups748} from './playLive738.js';
 import app,{HockeyForum} from './play725.js';
 const clubs={'Färjestad BK':['FBK'],'IF Björklöven':['IFB'],'Rögle BK':['RBK']};
 const now=Date.parse('2026-12-26T17:39:10Z'),url='https://candidate.example';
@@ -146,4 +146,20 @@ test('7.39.6: chat UI preserves stored write during an old GET and schedule outa
  assert.ok(deep(main).includes('Sparad kommentar'));assert.ok(deep(main).includes('Kommentar sparad.'));
  oldResolve(roomData);await new Promise(r=>setImmediate(r));assert.ok(deep(main).includes('Sparad kommentar'),'older GET cannot erase committed comment');
  down=true;[...options.values()].find(x=>x.ms===30000).cb();await new Promise(r=>setImmediate(r));assert.ok(deep(main).includes('Sparad kommentar'),'schedule failure cannot clear the room');
+});
+
+test('7.39.8: official lineup supplies both jersey colours, including non-white away and duplicate reported colours',async()=>{
+ const html='<h2>Färjestad BK &nbsp;-&nbsp; IF Björklöven</h2><h3>SHL</h3><h3>Färjestad BK&nbsp;(Green)</h3><strong>Goalies</strong><div class="lineUpPlayer red">1. Test, Home</div><h3>IF Björklöven (Yellow)</h3><strong>Goalies</strong><div class="lineUpPlayer red">2. Test, Away</div>';
+ const data=matchLineupData748(html,clubs);
+ assert.equal(data.home,'Färjestad BK');assert.equal(data.away,'IF Björklöven');
+ assert.equal(data.kits['Färjestad BK'].label,'grön');assert.equal(data.kits['IF Björklöven'].label,'gul');
+ assert.equal(data.sameColor,false);
+ const same=matchLineupData748(html.replace('Yellow','Green'),clubs);
+ assert.equal(same.sameColor,true);assert.equal(same.kits['IF Björklöven'].hex,same.kits['Färjestad BK'].hex);
+ assert.equal(matchLineupData748(html.replace('Yellow','Unknown'),clubs).kits['IF Björklöven'],undefined);
+ assert.throws(()=>matchLineupData748(html.replace('SHL','Other league'),clubs));
+ const r=await matchLineups748(new Request(url+'/api/match-lineup?id=1110112'),clubs,async path=>{assert.equal(path,'https://stats.swehockey.se/Game/LineUps/1110112');return new Response(html)},now);
+ assert.equal(r.status,200);const payload=await r.json();assert.equal(payload.matchId,'1110112');assert.equal(payload.kits['IF Björklöven'].label,'gul');
+ assert.equal((await matchLineups748(new Request(url+'/api/match-lineup?id=invalid'),clubs)).status,400);
+ assert.equal((await app.fetch(new Request(url+'/api/match-lineup?id=1110112'))).status,403);
 });

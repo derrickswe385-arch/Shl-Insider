@@ -21,6 +21,25 @@ const css=String.raw`
 .power739{font-size:12px;font-weight:750;display:flex;align-items:center;gap:5px;color:inherit;padding:5px 8px;border-radius:7px;border:1px solid var(--line)}
 .power739.ours739{border-color:#e3a321;background:#f8cc4b28}
 .liveArea738 .game739 .creditLine738{margin:0}
+.noticeSettings748{display:grid;gap:8px;margin:6px 0 11px}
+.noticeRow748{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:var(--card,#fff)}
+.noticeRow748 div{min-width:0;flex:1}
+.noticeRow748 b,.noticeRow748 small{display:block}
+.noticeRow748 small{font-size:11px;margin-top:3px;line-height:1.3}
+button.noticeSwitch748{position:relative;display:block;flex:0 0 94px;width:94px;height:40px;padding:0;border:1px solid #8e2738;border-radius:22px;background:#ae283d;color:#fff;box-shadow:inset 0 2px 3px #0002;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:background .16s}
+button.noticeSwitch748[aria-checked=true]{background:#087447;border-color:#09633b}
+button.noticeSwitch748 .noticeKnob748{position:absolute;left:4px;top:4px;width:30px;height:30px;background:#fff;border-radius:50%;box-shadow:0 1px 5px #0005;transition:transform .16s;pointer-events:none}
+button.noticeSwitch748[aria-checked=true] .noticeKnob748{transform:translateX(54px)}
+button.noticeSwitch748 .noticeValue748{position:absolute;right:13px;top:50%;transform:translateY(-50%);font-size:13px;font-weight:850;letter-spacing:.04em;pointer-events:none;color:#fff}
+button.noticeSwitch748[aria-checked=true] .noticeValue748{left:13px;right:auto}
+button.noticeSwitch748:focus-visible{outline:2px solid #469ced;outline-offset:3px}
+button.noticeSwitch748:disabled{opacity:.68}
+.noticeWatch748{width:100%;margin-bottom:5px;padding:5px 7px}
+.noticeWatch748 .noticeSwitch748{height:36px;width:86px;flex-basis:86px}
+.noticeWatch748 .noticeKnob748{width:26px;height:26px}
+.noticeWatch748 .noticeSwitch748[aria-checked=true] .noticeKnob748{transform:translateX(50px)}
+@media(prefers-reduced-motion:reduce){button.noticeSwitch748,button.noticeSwitch748 .noticeKnob748{transition:none}}
+
 .hero.search61 .iceFoot .galleryCredit715{font-size:10px}
 `;
 const pushClient=String.raw`
@@ -28,6 +47,21 @@ let pushLast739='',pushTimer739=null,pushChain739=Promise.resolve();
 function api(path,opts){if(opts||path==='games')return apiRequest739(path,opts);if(!reads739.has(path))reads739.set(path,apiRequest739(path).finally(()=>reads739.delete(path)));return reads739.get(path)}
 function goals739(){return Array.isArray(s.goals739)?s.goals739.filter(x=>/^\d{7}$/.test(x)&&Number(s.goalExpires739?.[x])>Date.now()):[]}
 function prefs739(){return {goals:goals739(),watches:s.pushConsent739?s.watches.filter(w=>w.notify).map(w=>({q:w.q||'',team:w.team||null,days:+w.days})).slice(0,10):[]}}
+function inAppNotices748(){return s.inAppNotices748!==false}
+function switch748(parent,title,read,change){
+ const b=E('button','',parent);b.type='button';b.className='noticeSwitch748';b.setAttribute('role','switch');b.setAttribute('aria-label',title);
+ const value=E('span','',b);value.className='noticeValue748';value.setAttribute('aria-hidden','true');
+ const knob=E('span','',b);knob.className='noticeKnob748';knob.setAttribute('aria-hidden','true');
+ const paint=()=>{const on=!!read();b.setAttribute('aria-checked',String(on));value.textContent=on?'PÅ':'AV'};
+ let start=null,skipClick=0;
+ async function set(on){if(b.disabled||on===!!read())return;b.disabled=true;b.setAttribute('aria-busy','true');try{await change(on)}finally{paint();b.disabled=false;b.removeAttribute('aria-busy')}}
+ b.onpointerdown=e=>{if(!b.disabled&&e.button===0){start={id:e.pointerId,x:e.clientX,y:e.clientY};b.setPointerCapture?.(e.pointerId)}};
+ b.onpointercancel=()=>{start=null};
+ b.onpointerup=e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)>=12&&Math.abs(dx)>Math.abs(dy)){skipClick=performance.now()+500;return set(dx>0)}};
+ b.onclick=e=>{if(e.detail!==0&&performance.now()<skipClick){skipClick=0;return}return set(!read())};
+ b.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();return set(e.key==='ArrowRight')}};
+ paint();return {b,paint};
+}
 function key739(v){return Uint8Array.from(atob(v.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}
 async function syncPush739(interactive=false){
  const prefs=prefs739(),fingerprint=JSON.stringify(prefs);
@@ -35,7 +69,7 @@ async function syncPush739(interactive=false){
  if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw Error('Bakgrundsnotiser stöds inte på den här enheten.');
  if(!prefs.goals.length&&!prefs.watches.length){
   const reg=await navigator.serviceWorker.getRegistration('/'),sub=await reg?.pushManager.getSubscription();
-  if(sub){try{await api('push739/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:sub.toJSON()})})}finally{await sub.unsubscribe()}}
+  if(sub){let removed=false,err;try{await api('push739/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:sub.toJSON()})});removed=true}catch(e){err=e}const unsubscribed=await sub.unsubscribe().catch(()=>false);if(!removed&&!unsubscribed)throw err}
   pushLast739=fingerprint;s.pushEnabled739=false;return;
  }
  if(Notification.permission!=='granted')throw Error('Tillåt notiser i mobilens inställningar först.');
@@ -48,7 +82,7 @@ async function syncPush739(interactive=false){
  await api('push739/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:sub.toJSON(),...prefs})});
  pushLast739=fingerprint;s.pushEnabled739=true;
 }
-function enqueuePush739(interactive=false){const next=pushChain739.catch(()=>{}).then(()=>syncPush739(interactive));pushChain739=next;return next.catch(e=>{pushLast739='';s.pushEnabled739=false;throw e})}
+function enqueuePush739(interactive=false){const next=pushChain739.catch(()=>{}).then(()=>syncPush739(interactive));pushChain739=next;return next.then(v=>{refreshNotice748?.();return v}).catch(e=>{pushLast739='';s.pushEnabled739=false;refreshNotice748?.();throw e})}
 async function pushAction747(action){
  const reg=await navigator.serviceWorker.getRegistration('/'),sub=await reg?.pushManager.getSubscription();
  if(!sub)throw Error('Aktivera mobilnotiser eller målnotiser först.');
@@ -182,22 +216,52 @@ export function enhance739(h,dataApproved){
  rep("function save(){try{localStorage.setItem('shl51',JSON.stringify(s))}catch{}}","function save(){try{localStorage.setItem('shl51',JSON.stringify(s))}catch{}schedulePush739()}");
  // Save is called early by the base script; the push variables must be initialized before any save.
  rep("let pushLast739='',pushTimer739=null,pushChain739=Promise.resolve();","");
- rep("let s={team:defaultTeams[0]", "let pushLast739='',pushTimer739=null,pushChain739=Promise.resolve(),reads739=new Map();let s={team:defaultTeams[0]");
- rep("if(s.device14&&window.Notification?.permission==='granted')notify14(title,body,key)","if(s.device14&&!(s.pushConsent739&&s.pushEnabled739)&&window.Notification?.permission==='granted')notify14(title,body,key)");
+ rep("let s={team:defaultTeams[0]", "let pushLast739='',pushTimer739=null,pushChain739=Promise.resolve(),reads739=new Map(),refreshNotice748=null;let s={team:defaultTeams[0]");
+ rep("if(updates.length&&w.notify){","if(updates.length&&w.notify&&inAppNotices748()){");
+ rep("if(s.device14&&window.Notification?.permission==='granted')notify14(title,body,key)","// Mobilnotiser levereras separat av servern; ingen dubblerad lokal push.");
+ rep("const n=s.inbox16.filter(a=>a.unread).length,b=$('watchTab')","const n=inAppNotices748()?s.inbox16.filter(a=>a.unread).length:0,b=$('watchTab')");
+ rep("function count17(){status17.textContent=s.watches.length?s.watches.filter(w=>w.notify).length+' av '+s.watches.length+' bevakningar på':'Inga bevakningar'}","function count17(){status17.textContent='App: '+(inAppNotices748()?'på':'av')+' · Mobil: '+(s.pushConsent739?'på':'av')}");
  rep("for(const w of [...s.watches])if(force||w.notify)await check14(w,force)","const queue=[...s.watches].filter(w=>force||w.notify);for(let i=0;i<queue.length;i+=3)await Promise.allSettled(queue.slice(i,i+3).map(w=>check14(w,force)))");
  const start=h.indexOf("const n=btn(bar,'',async()=>{if(s.device14)"),end=h.indexOf(" render14=()=>{",start);
  if(start<0||end<0)throw Error('7.39: bevakningskontroller saknas');
- h=h.slice(0,start)+String.raw`const state739=E('small','',prefs);state739.role='status';
- const n=btn(bar,'',async()=>{n.disabled=true;const before=!!s.pushConsent739,oldDevice=s.device14;try{if(!before){if(!s.watches.some(w=>w.notify))throw Error('Skapa eller aktivera en bevakning först.');await allowPush739()}s.pushConsent739=!before;s.device14=!before;await enqueuePush739(true);save();state739.textContent=s.pushConsent739?'Mobilnotiser registrerade. Testa med appen stängd.':'Mobilnotiser för bevakningar avstängda.'}catch(e){s.pushConsent739=before;s.device14=oldDevice;state739.textContent=e.message;save()}finally{n.disabled=false;label()}});
+ h=h.slice(0,start)+String.raw`}
+ const controls748=E('div','',prefs);controls748.className='noticeSettings748';
+ // Keep both master switches visible and independent. Existing individual
+ // filters are retained, and old inbox messages are not erased on mute.
+ prefs.open=true;
+ const state739=E('small','',prefs);state739.role='status';
+ function noticeRow748(label,description,read,run){
+  const r=E('div','',controls748);r.className='noticeRow748';const copy=E('div','',r);E('b',label,copy);const hint=E('small',description,copy);
+  const control=switch748(r,label,read,run);return {...control,hint}
+ }
+ const appSwitch748=noticeRow748('Notiser i appen','Nya träffar i inkorgen och notismärke.',inAppNotices748,async on=>{
+  s.inAppNotices748=on;save();badge14();updateNotice748();render14?.();
+ });
+ const mobileSwitch748=noticeRow748('Mobilnotiser','Push även när appen är stängd.',()=>!!s.pushConsent739,async on=>{
+  const before=!!s.pushConsent739,oldDevice=s.device14;state739.textContent='';try{
+   if(on)await allowPush739();
+   s.pushConsent739=on;s.device14=on;
+   await enqueuePush739(true);save();state739.textContent=on?(s.watches.some(w=>w.notify)?'Mobilnotiser registrerade.':'Inga aktiva bevakningar ännu.'):'Mobilnotiser för bevakningar avstängda.';
+  }catch(e){s.pushConsent739=before;s.device14=oldDevice;state739.textContent=e.message;save()}
+  finally{updateNotice748();render14?.()}
+ });
  const test=btn(bar,'Testa mobilnotis',()=>testPush747(state739,test));
  const check=btn(bar,'Kontrollera notisstatus',async()=>{try{const d=await pushAction747('status');state739.textContent=d.test?'Testnotis: '+({queued:'köad',ok:'godkänd av push-tjänsten',retry:'försöker igen',gone:'enheten avregistrerad'}[d.test.result]||d.test.result)+'. Kontrollera att mobilen visar den.':'Enheten är registrerad.'}catch(e){state739.textContent=e.message}});
- function label(){n.textContent=s.pushConsent739?'Stäng av mobilnotiser':'Aktivera mobilnotiser';n.setAttribute('aria-pressed',String(!!s.pushConsent739));render14?.()}label()
+ const supported='Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window;
+ function updateNotice748(){
+  appSwitch748.paint();mobileSwitch748.paint();
+  const count=s.watches.filter(w=>w.notify).length;
+  appSwitch748.hint.textContent=inAppNotices748()?'Nya träffar i inkorgen och notismärke.':'Inga nya notiser i inkorgen.';
+  mobileSwitch748.hint.textContent=!supported?'Bakgrundsnotiser stöds inte på den här enheten.':!s.pushConsent739?'Inga mobilnotiser för bevakningar.':!count?'På · inga aktiva bevakningar.':s.pushEnabled739?'Registrerad · även när appen är stängd.':'På · väntar på anslutning.';
+  test.hidden=check.hidden=!supported||!s.pushConsent739||!count;
+  status17.textContent='App: '+(inAppNotices748()?'på':'av')+' · Mobil: '+(s.pushConsent739?'på':'av');
  }
- text(prefs,'Mobilnotiser kräver verifierat betakonto och tillåtelse på enheten. Nya publicerade artiklar kan ge en notis även när appen är stängd. Första kontrollen sparar ett utgångsläge. Din notisprenumeration och val sparas på servern i högst 30 dagar utan förnyelse. Du kan stänga av dem här eller logga ut.')
+ mobileSwitch748.b.disabled=!supported;refreshNotice748=()=>{if(controls748.isConnected)updateNotice748()};updateNotice748();
+ text(prefs,'Mobilnotiser kräver verifierat betakonto och tillåtelse på enheten. Första kontrollen sparar ett utgångsläge. Målnotiser styrs separat via matchens klocka.')
  `+h.slice(end);
- rep("let bell=btn(actions,w.notify?'Notiser på':'Notiser av',()=>{w.notify=!w.notify;save();count17();bell.textContent=w.notify?'Notiser på':'Notiser av';bell.classList.toggle('active',w.notify);bell.setAttribute('aria-pressed',String(w.notify))},w.notify);bell.setAttribute('aria-pressed',String(w.notify))",String.raw`const state=E('small','',actions);
- const bell=btn(actions,'',async()=>{const before=w.notify;bell.disabled=true;try{w.notify=!before;if(s.pushConsent739)await enqueuePush739(true);save();count17()}catch(e){w.notify=before;save();state.textContent=e.message}finally{bell.disabled=false;paintBell747()}});
- function paintBell747(){bell.textContent=w.notify?'Bevakning på':'Bevakning av';bell.classList.toggle('active',!!w.notify);bell.setAttribute('aria-pressed',String(!!w.notify));if(!w.notify)state.textContent='Notiser av';else if(!s.pushConsent739)state.textContent='Mobilnotiser av';else state.textContent=s.pushEnabled739?'Mobilnotiser registrerade':'Mobilnotiser väntar på anslutning'}paintBell747()`);
+ rep("let bell=btn(actions,w.notify?'Notiser på':'Notiser av',()=>{w.notify=!w.notify;save();count17();bell.textContent=w.notify?'Notiser på':'Notiser av';bell.classList.toggle('active',w.notify);bell.setAttribute('aria-pressed',String(w.notify))},w.notify);bell.setAttribute('aria-pressed',String(w.notify))",String.raw`const watchSwitchRow=E('div','',actions);watchSwitchRow.className='noticeRow748 noticeWatch748';const copy=E('div','',watchSwitchRow);E('b','Avisera om bevakningen',copy);const state=E('small','',copy);
+ const watchControl748=switch748(watchSwitchRow,'Avisera om '+(w.q||w.team||'bevakningen'),()=>!!w.notify,async on=>{const before=w.notify;try{w.notify=on;if(s.pushConsent739)await enqueuePush739(true);save();count17();updateNotice748();paintBell747()}catch(e){w.notify=before;save();paintBell747();state.textContent=e.message}});
+ function paintBell747(){state.textContent='I appen: '+(w.notify&&inAppNotices748()?'på':'av')+' · Mobil: '+(!w.notify||!s.pushConsent739?'av':s.pushEnabled739?'på':'väntar');watchControl748.paint()}paintBell747()`);
  rep("account712=await accountRequest712('logout');draw()","await disconnectPush739();account712=await accountRequest712('logout');draw()");
  // Already attributed, approved action photography. Do not fetch a new external asset on every slide.
  rep("keys=['hero','30','hockey','stats']","keys=['hero','30','hockey','goal','fire','forum']");

@@ -95,6 +95,37 @@ test('7.39.7: match-specific lineup and scoreboard use stable view, ordinary squ
  const h=await (await app.fetch(new Request('https://test.example/'),{BETA_SWEHOCKEY:'true'})).text();
  assert.match(h,/\.matchLineup747 \.shirt62/);assert.match(h,/function matchLineup747\(d,g\)/);assert.match(h,/match-live\?match=/);assert.match(h,/const cards=new Map\(\)/);
  assert.match(h,/drawLines\(p,rows\[sel.value\],team,/);
- assert.match(h,/Testa mobilnotis/);assert.match(h,/Mobilnotiser av/);
+ assert.match(h,/Testa mobilnotis/);assert.match(h,/Notiser i appen/);assert.match(h,/Mobilnotiser/);
  new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);
+});
+
+test('7.39.8: red/green switch handles click, drag in both directions and keyboard without double toggle',async()=>{
+ const h=await (await app.fetch(new Request('https://test.example/'),{BETA_SWEHOCKEY:'true'})).text();
+ const js=h.match(/<script>([\s\S]*)<\/script>/)[1],part=js.slice(js.indexOf('function switch748('),js.indexOf('function key739('));
+ const {runInNewContext}=await import('node:vm');let on=false,changes=0,clock=0;
+ const E=(tag,content,parent)=>{const e={tag,content,children:[],attrs:{},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},setPointerCapture(){}};parent?.children.push(e);return e};
+ const create=runInNewContext(part+';switch748',{E,performance:{now:()=>clock}});
+ const root=E('div',''),{b}=create(root,'Notiser i appen',()=>on,async next=>{on=next;changes++});
+ assert.equal(b.attrs.role,'switch');assert.equal(b.attrs['aria-checked'],'false');assert.equal(b.children[0].textContent,'AV');
+ await b.onclick({detail:1});await Promise.resolve();assert.equal(on,true);assert.equal(b.attrs['aria-checked'],'true');assert.equal(b.children[0].textContent,'PÅ');
+ clock=1000;b.onpointerdown({button:0,pointerId:1,clientX:80,clientY:20});await b.onpointerup({pointerId:1,clientX:20,clientY:21});await Promise.resolve();b.onclick({detail:1});await Promise.resolve();assert.equal(on,false);assert.equal(changes,2);
+ clock=2000;b.onpointerdown({button:0,pointerId:2,clientX:20,clientY:20});await b.onpointerup({pointerId:2,clientX:80,clientY:21});await Promise.resolve();b.onclick({detail:1});await Promise.resolve();assert.equal(on,true);assert.equal(changes,3);
+ await b.onkeydown({key:'ArrowLeft',preventDefault(){}});await Promise.resolve();assert.equal(on,false);assert.equal(b.children[0].textContent,'AV');assert.equal(changes,4);
+ assert.match(h,/background:#ae283d/);assert.match(h,/background:#087447/);
+});
+test('7.39.8: in-app and mobile watch preferences are independent and match lineup uses declared kits only',async()=>{
+ const h=await (await app.fetch(new Request('https://test.example/'),{BETA_SWEHOCKEY:'true'})).text();
+ const js=h.match(/<script>([\s\S]*)<\/script>/)[1],part=js.slice(js.indexOf('function prefs739('),js.indexOf('function switch748('));
+ const {runInNewContext}=await import('node:vm');
+ const s={inAppNotices748:false,pushConsent739:true,watches:[{q:'mål',team:null,days:7,notify:true}]};
+ const {prefs739,inAppNotices748}=runInNewContext(part+';({prefs739,inAppNotices748})',{s,goals739:()=>[]});
+ assert.equal(inAppNotices748(),false);assert.equal(prefs739().watches.length,1);
+ s.inAppNotices748=true;s.pushConsent739=false;assert.equal(inAppNotices748(),true);assert.equal(prefs739().watches.length,0);
+ assert.match(js,/if\(updates.length&&w.notify&&inAppNotices748\(\)\)/);
+ assert.match(js,/s.inAppNotices748=on/);
+ assert.match(js,/s.pushConsent739=on/);
+ assert.match(js,/match-lineup\?id=/);
+ assert.match(js,/Lagfärg · matchställ ej angivet/);
+ assert.doesNotMatch(js,/home\?'#'\+\(own\?\.\[0\]\|\|'172e45'\):'#e9edf1'/);
+ assert.match(js,/drawLines\(p,rows\[sel.value\],team,/);
 });
