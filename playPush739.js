@@ -43,7 +43,7 @@ const goalID=x=>typeof x==='string'&&/^\d{7}$/.test(x);
 export function watchPrefs739(body,clubs){
  const goals=Array.isArray(body.goals)?[...new Set(body.goals.filter(goalID))].slice(0,12):[];
  const watches=Array.isArray(body.watches)?body.watches.filter(w=>w&&typeof w.q==='string'&&w.q.length<=100&&(w.team===null||Object.hasOwn(clubs,w.team))&&[1,7,30,90].includes(w.days)).slice(0,10).map(({q,team,days})=>({q:q.trim(),team,days})):[];
- return {goals,watches}
+ return {goals,watches,...(body.device===true?{device:true}:{})}
 }
 export function goalUpdate739(prior,g){
  if(!g||!Number.isInteger(g.hs)||!Number.isInteger(g.as)||!Number.isFinite(Date.parse(g.reportedAt)))return {prior};
@@ -64,7 +64,8 @@ const putPending=(r,message,kind,now,matchId=null,delay=0)=>{
  r.pending||=[];if(r.pending.some(x=>x.message.tag===message.tag))return;
  r.pending.push({message,kind,matchId,created:now,notBefore:now+delay,attempts:0});
 };
-const permitted=(r,p)=>p.kind==='test'||p.kind==='watch'&&r.watches.length||p.kind==='goal'&&(r.goals.includes(p.matchId)||r.finished?.includes(p.matchId));
+const activeDevice=r=>r.device===true||r.goals.length>0||r.watches.length>0;
+const permitted=(r,p)=>p.kind==='test'&&activeDevice(r)||p.kind==='watch'&&r.watches.length||p.kind==='goal'&&(r.goals.includes(p.matchId)||r.finished?.includes(p.matchId));
 // One dedicated object, bounded to the closed beta. Alarms only while opted-in devices exist.
 export class PlayPush739{
  constructor(ctx,env,deps={}){this.storage=ctx.storage;this.env=env;this.fetcher=deps.fetcher||fetch;this.now=deps.now||Date.now;this.ready=ctx.blockConcurrencyWhile(async()=>{this.key=await this.storage.get('vapid');if(!this.key){this.key=await newKey();await this.storage.put('vapid',this.key)}})}
@@ -74,22 +75,26 @@ export class PlayPush739{
   if(data.action==='key')return reply724({publicKey:this.key.public});
   const k='device:'+device,old=await this.storage.get(k);
   if(data.action==='remove'){if(old?.owner===data.owner)await this.storage.delete(k);return reply724({ok:true})}
-  if(!['sync','status','test'].includes(data.action)||!validateSubscription739(data.sub)||typeof data.owner!=='string')return reply724({error:'Ogiltig prenumeration'},400);
+  if(!['sync','status','test','receipt'].includes(data.action)||!validateSubscription739(data.sub)||typeof data.owner!=='string')return reply724({error:'Ogiltig prenumeration'},400);
   if(old&&old.owner!==data.owner)return reply724({error:'Notisen tillhör ett annat konto på enheten.'},409);
   if(data.action!=='sync'){
    if(!old||old.expires<=now)return reply724({error:'Enheten är inte registrerad. Aktivera notiser först.'},409);
-   if(data.action==='status')return reply724({ok:true,goals:old.goals,watches:old.watches.length,pending:old.pending?.length||0,lastDelivery:old.lastDelivery||null,test:old.testAt?{queuedAt:old.testAt,result:old.testResult||'queued'}:null});
-   if(!old.goals.length&&!old.watches.length)return reply724({error:'Aktivera en bevakning eller målnotis först.'},409);
+   if(data.action==='status')return reply724({ok:true,registered:activeDevice(old),device:old.device===true,goals:old.goals,watches:old.watches.length,pending:old.pending?.length||0,lastDelivery:old.lastDelivery||null,test:old.testAt?{queuedAt:old.testAt,result:old.testResult||'queued',receivedAt:old.testReceivedAt||null}:null});
+   if(data.action==='receipt'){
+    if(!activeDevice(old)||typeof data.receipt!=='string'||data.receipt!==old.testId||!old.testAt||now-old.testAt>5*MIN)return reply724({error:'Testnotisen är inte aktuell.'},409);
+    old.testReceivedAt=old.testReceivedAt||now;await this.storage.put(k,old);return reply724({ok:true});
+   }
+   if(!activeDevice(old))return reply724({error:'Aktivera mobilnotiser eller målnotis först.'},409);
    if(old.testAt&&now-old.testAt<MIN)return reply724({error:'Vänta en minut mellan testnotiser.'},429);
-   old.testAt=now;old.testResult='queued';old.revision=crypto.randomUUID();
-   putPending(old,{title:'Hockeysurr · Testnotis',body:'Bakgrundsnotiser från Hockeysurr. Du behöver inte ha appen öppen.',tag:'test-push',url:'/?watches=1'},'test',now,null,15000);
+   old.testAt=now;old.testResult='queued';old.testId=crypto.randomUUID();old.testReceivedAt=null;old.revision=crypto.randomUUID();
+   putPending(old,{title:'Hockeysurr · Testnotis',body:'Bakgrundsnotiser från Hockeysurr. Du behöver inte ha appen öppen.',tag:'test-push',url:'/?watches=1',receipt:old.testId},'test',now,null,15000);
    await this.storage.put(k,old);await this.wake(now+15000);return reply724({ok:true,delaySeconds:15});
   }
   const all=await this.storage.list({prefix:'device:'});
   if(!old&&(all.size>=MAX_DEVICES||[...all.values()].filter(x=>x.owner===data.owner).length>=4))return reply724({error:'Testgränsen för notiser är nådd.'},429);
-  const {watches,goals}=data.prefs;
-  if(!watches.length&&!goals.length){await this.storage.delete(k);return reply724({ok:true})}
-  const record={owner:data.owner,sub:data.sub,watches,goals,expires:now+30*DAY,revision:crypto.randomUUID(),seen:old?.seen||[],newsReady:old?.newsReady||false,goalDeadline:Object.fromEntries(goals.map(id=>[id,old?.goalDeadline?.[id]||now+6*3600000])),goalSince:Object.fromEntries(goals.map(id=>[id,old?.goalSince?.[id]||now])),goalState:Object.fromEntries(Object.entries(old?.goalState||{}).filter(([id])=>goals.includes(id))),registered:old?.registered||now,pending:old?.pending||[],testAt:old?.testAt,testResult:old?.testResult,lastDelivery:old?.lastDelivery};
+  const {watches,goals}=data.prefs;const deviceEnabled=data.prefs.device===true;
+  if(!deviceEnabled&&!watches.length&&!goals.length){await this.storage.delete(k);return reply724({ok:true})}
+  const record={owner:data.owner,sub:data.sub,watches,goals,device:deviceEnabled,expires:now+30*DAY,revision:crypto.randomUUID(),seen:old?.seen||[],newsReady:old?.newsReady||false,goalDeadline:Object.fromEntries(goals.map(id=>[id,old?.goalDeadline?.[id]||now+6*3600000])),goalSince:Object.fromEntries(goals.map(id=>[id,old?.goalSince?.[id]||now])),goalState:Object.fromEntries(Object.entries(old?.goalState||{}).filter(([id])=>goals.includes(id))),registered:old?.registered||now,pending:old?.pending||[],testAt:old?.testAt,testResult:old?.testResult,testId:old?.testId,testReceivedAt:old?.testReceivedAt,lastDelivery:old?.lastDelivery};
   if(JSON.stringify(old?.watches)!==JSON.stringify(watches)){record.newsReady=false;record.pending=record.pending.filter(p=>p.kind!=='watch')}
   record.pending=record.pending.filter(p=>permitted(record,p));
   // Establish a baseline right when the viewer opts in. A fixture registered
@@ -103,13 +108,13 @@ export class PlayPush739{
     }));
    }catch{}
   }
-  await this.storage.put(k,record);await this.wake(this.now()+1000);
+  await this.storage.put(k,record);await this.wake(watches.length||goals.length||record.pending.length?this.now()+1000:record.expires);
   return reply724({ok:true});
  }
  async alarm(){
   await this.ready;const now=this.now(),all=await this.storage.list({prefix:'device:'});let next=Infinity;
   // Install a watchdog before any network call. Pending deliveries survive errors.
-  if(all.size)await this.storage.setAlarm(now+MIN);
+  if([...all.values()].some(r=>r.expires>now&&(r.goals.length||r.watches.length||r.pending?.length)))await this.storage.setAlarm(now+MIN);
   const records=[...all].filter(([,r])=>r.expires>now);
   const needGoals=records.some(([,r])=>r.goals.length),needNews=records.some(([,r])=>r.watches.length);
   const lastNews=await this.storage.get('newsCheck')||0,newsDue=needNews&&now-lastNews>=5*MIN;
@@ -123,6 +128,7 @@ export class PlayPush739{
   for(const [k,r] of all){
    if(r.expires<=now){const current=await this.storage.get(k);if(current?.expires===r.expires)await this.storage.delete(k);continue}
    r.pending||=[];r.goalState||={};r.finished||=[];
+   if(r.device===true)next=Math.min(next,r.expires);
    for(const id of r.goals){
     const fixture=day?.find(g=>g.matchId===id),since=r.goalSince?.[id]||now;
     if(!r.goalState[id]&&fixture&&since<=Date.parse(fixture.date))r.goalState[id]={score:[0,0],reportedAt:new Date(since).toISOString()};
@@ -149,13 +155,13 @@ export class PlayPush739{
     let result='retry';try{result=await deliver(r.sub,p.message,this.key,this.fetcher)}catch{}
     const currentAfter=await this.storage.get(k);if(!currentAfter||currentAfter.revision!==r.revision||currentAfter.expires!==r.expires)break;
     r.lastDelivery={at:this.now(),result,kind:p.kind};
-    if(p.kind==='test')r.testResult=result;
+    if(p.kind==='test'){r.testResult=result;if(currentAfter.testId===r.testId&&currentAfter.testReceivedAt)r.testReceivedAt=currentAfter.testReceivedAt;}
     if(result==='gone'){await this.storage.delete(k);break}
     if(result==='ok')r.pending=r.pending.filter(x=>x!==p);
     else{p.attempts++;p.notBefore=this.now()+Math.min(MIN,15000*2**(p.attempts-1));next=Math.min(next,p.notBefore);if(p.attempts>=5)r.pending=r.pending.filter(x=>x!==p)}
     await this.storage.put(k,r);
    }
-   const current=await this.storage.get(k);if(current&&current.revision===r.revision&&current.expires===r.expires&&!current.goals.length&&!current.watches.length&&!current.pending.length)await this.storage.delete(k);
+   const current=await this.storage.get(k);if(current&&current.revision===r.revision&&current.expires===r.expires&&!activeDevice(current)&&!current.pending.length)await this.storage.delete(k);
   }
   if(Number.isFinite(next)){const due=await this.storage.getAlarm();if(due===now+MIN||!due||due>next)await this.storage.setAlarm(Math.max(this.now()+1000,next))}
   else if((await this.storage.list({prefix:'device:'})).size===0&&this.storage.deleteAlarm)await this.storage.deleteAlarm();
@@ -166,17 +172,17 @@ export async function pushRoute739(req,env,clubs){
  if(!env.PLAY_PUSH739)return reply724({error:'Bakgrundsnotiser är inte aktiverade på servern.'},503);
  if(crossSite718(req))return reply724({error:'Ogiltig källa.'},403);
  const action=new URL(req.url).pathname.split('/').pop();
- if(!['key','sync','remove','test','status'].includes(action)||req.method!==(action==='key'?'GET':'POST'))return reply724({error:'Ogiltig metod.'},405);
+ if(!['key','sync','remove','test','status','receipt'].includes(action)||req.method!==(action==='key'?'GET':'POST'))return reply724({error:'Ogiltig metod.'},405);
  const user=await identity712(req,env).catch(()=>null);if(user?.state!=='account')return reply724({error:'Logga in med ditt verifierade betakonto först.'},401);
  const stub=env.PLAY_PUSH739.get(env.PLAY_PUSH739.idFromName('beta-devices-v1'));
  if(action==='key')return stub.fetch('https://push.internal/',{method:'POST',body:JSON.stringify({action})});
  let body;try{body=JSON.parse(await bounded724(req,14000))}catch{return reply724({error:'Ogiltiga notisinställningar.'},400)}
  const sub=validateSubscription739(body.sub);if(!sub)return reply724({error:'Notistjänsten stöds inte på den här enheten.'},400);
- return stub.fetch('https://push.internal/',{method:'POST',body:JSON.stringify({action,sub,owner:await accountHash712(user.key),prefs:watchPrefs739(body,clubs)})});
+ return stub.fetch('https://push.internal/',{method:'POST',body:JSON.stringify({action,sub,owner:await accountHash712(user.key),prefs:watchPrefs739(body,clubs),receipt:typeof body.receipt==='string'&&/^[a-f0-9-]{36}$/i.test(body.receipt)?body.receipt:null})});
 }
 export const serviceWorker739=String.raw`
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
-self.addEventListener('push',e=>{let d;try{d=e.data.json()}catch{return}if(typeof d.title!=='string'||typeof d.body!=='string')return;e.waitUntil(self.registration.showNotification(d.title.slice(0,120),{body:d.body.slice(0,180),tag:d.tag,icon:'/icon.svg',data:{url:/^\/\?(?:watches=1|match=\d{7})$/.test(d.url)?d.url:'/'}}))});
+self.addEventListener('push',e=>{let d;try{d=e.data.json()}catch{return}if(typeof d.title!=='string'||typeof d.body!=='string')return;e.waitUntil((async()=>{await self.registration.showNotification(d.title.slice(0,120),{body:d.body.slice(0,180),tag:d.tag,icon:'/icon.svg',data:{url:/^\/\?(?:watches=1|match=\d{7})$/.test(d.url)?d.url:'/'}});if(d.tag==='test-push'&&typeof d.receipt==='string'&&/^[a-f0-9-]{36}$/i.test(d.receipt)){try{const sub=await self.registration.pushManager.getSubscription();if(sub)await fetch('/api/push739/receipt',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub:sub.toJSON(),receipt:d.receipt}),signal:AbortSignal.timeout(6000)})}catch{}}})())});
 self.addEventListener('notificationclick',e=>{e.notification.close();const path=e.notification.data?.url||'/?watches=1';e.waitUntil(clients.openWindow(path))});
 `;

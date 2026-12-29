@@ -129,3 +129,48 @@ test('7.39.8: in-app and mobile watch preferences are independent and match line
  assert.doesNotMatch(js,/home\?'#'\+\(own\?\.\[0\]\|\|'172e45'\):'#e9edf1'/);
  assert.match(js,/drawLines\(p,rows\[sel.value\],team,/);
 });
+
+test('7.39.9: one device can test mobile push without any active watch; opt-out removes it and idle devices do not poll',async()=>{
+ const {sub}=await subscriber(),values=new Map();let alarm,clock=now,sends=0,receipt;
+ const storage={get:async k=>structuredClone(values.get(k)),put:async(k,v)=>values.set(k,structuredClone(v)),delete:async k=>values.delete(k),list:async({prefix})=>new Map([...values].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k,structuredClone(v)])),getAlarm:async()=>alarm,setAlarm:async x=>{alarm=x},deleteAlarm:async()=>{alarm=null}};
+ const object=new PlayPush739({storage,blockConcurrencyWhile:f=>f()},{},{now:()=>clock,fetcher:async(url)=>{assert.equal(url,sub.endpoint);sends++;return new Response(null,{status:201})}});
+ const call=body=>object.fetch(new Request('https://push.internal/',{method:'POST',body:JSON.stringify({sub,owner:'owner',...body})}));
+ assert.equal(watchPrefs739({device:true},clubs).device,true);
+ assert.equal(watchPrefs739({device:'true'},clubs).device,undefined);
+ await call({action:'sync',prefs:{goals:[],watches:[]}});assert.equal((await storage.list({prefix:'device:'})).size,0);
+ await call({action:'sync',prefs:{device:true,goals:[],watches:[]}});assert.equal(alarm,clock+30*86400000);
+ let status=await (await call({action:'status'})).json();assert.equal(status.registered,true);assert.equal(status.watches,0);
+ assert.equal((await call({action:'test'})).status,200);assert.equal(alarm,clock+15000);
+ receipt=[...(await storage.list({prefix:'device:'})).values()][0].testId;
+ clock+=15000;alarm=null;await object.alarm();assert.equal(sends,1);
+ status=await (await call({action:'status'})).json();assert.equal(status.test.result,'ok');assert.equal(status.test.receivedAt,null);
+ assert.equal((await call({action:'receipt',receipt,owner:'other'})).status,409);
+ assert.equal((await call({action:'receipt',receipt:'wrong'})).status,409);
+ assert.equal((await call({action:'receipt',receipt})).status,200);
+ status=await (await call({action:'status'})).json();assert.equal(status.test.receivedAt,clock);
+ assert.equal(alarm,now+30*86400000);
+ await call({action:'sync',prefs:{goals:[],watches:[]}});assert.equal((await storage.list({prefix:'device:'})).size,0);
+});
+test('7.39.9: permission UI shows only confirmed registration, respects denied/default and separates acceptance from receipt',async()=>{
+ const html=await (await app.fetch(new Request('https://candidate.example/'),{BETA_SWEHOCKEY:'true'})).text();
+ const js=html.match(/<script>([\s\S]*)<\/script>/)[1];new vm.Script(js);
+ const part=js.slice(js.indexOf('function supportsPush751('),js.indexOf('async function mobileConsent751('));
+ const ctx={navigator:{serviceWorker:{}},window:{PushManager:{},Notification:{},isSecureContext:true},Notification:{permission:'default'},s:{pushEnabled739:true},pushLast739:'registered'};
+ const f=vm.runInNewContext(part+';({readyPush751,pushHelp751,testStatus751})',ctx);
+ assert.equal(f.readyPush751(),false);assert.match(f.pushHelp751(),/Tillåt mobilnotiser/);
+ ctx.Notification.permission='denied';assert.equal(f.readyPush751(),false);assert.match(f.pushHelp751(),/Inställningar/);
+ ctx.Notification.permission='granted';assert.equal(f.readyPush751(),true);ctx.pushLast739='';assert.equal(f.readyPush751(),false);
+ assert.match(f.testStatus751({test:{result:'ok'}}),/inväntar bekräftelse/);assert.match(f.testStatus751({test:{result:'ok',receivedAt:123}}),/mottogs av enheten/);
+ assert.match(js,/s\.pushEnabled739=false;let page=/);assert.match(js,/if\(!status\.registered\|\|prefs\.device&&!status\.device\)/);
+ assert.match(js,/const show=pushIntroDone751&&account712\.signedIn/);assert.match(js,/Notification\.requestPermission\(\)/);
+ assert.match(js,/test\.hidden=!supported\|\|!readyPush751\(\)/);
+});
+test('7.39.9: background service worker acknowledges only a test shown successfully',async()=>{
+ const handlers={},calls=[];let notificationFails=false;
+ vm.runInNewContext(serviceWorker739,{self:{addEventListener:(name,fn)=>handlers[name]=fn,registration:{pushManager:{getSubscription:async()=>({toJSON:()=>({endpoint:'fake'})})},showNotification:async()=>{if(notificationFails)throw Error('denied');calls.push('shown')}}},clients:{},fetch:async(url,params)=>{calls.push({url,params});return new Response(null,{status:200})},AbortSignal});
+ const send=async data=>{let pending;handlers.push({data:{json:()=>data},waitUntil:p=>{pending=p}});await pending};
+ const receipt='12345678-1234-1234-1234-123456789abc';
+ await send({title:'Test',body:'Hej',tag:'test-push',receipt});assert.equal(calls[0],'shown');assert.equal(calls[1].url,'/api/push739/receipt');assert.equal(JSON.parse(calls[1].params.body).receipt,receipt);
+ calls.length=0;await send({title:'Mål',body:'1–0',tag:'match-1110112'});assert.deepEqual(calls,['shown']);
+ calls.length=0;notificationFails=true;await assert.rejects(send({title:'Test',body:'Hej',tag:'test-push',receipt}),/denied/);assert.equal(calls.length,0);
+});

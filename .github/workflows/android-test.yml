@@ -49,6 +49,10 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > /tmp/hockey-badging.txt
           head -15 /tmp/hockey-badging.txt
           grep -Fq "name='se.hockeyinsider.app.dev'" /tmp/hockey-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk" > /tmp/hockey-manifest.txt
+          grep -Fq "android.permission.POST_NOTIFICATIONS" /tmp/hockey-manifest.txt
+          grep -Fq "com.google.androidbrowserhelper.trusted.DelegationService" /tmp/hockey-manifest.txt
+          grep -Fq "androidx.browser.trusted.USE_HIGH_PRI_NOTIFICATIONS" /tmp/hockey-manifest.txt
           version_code=$(awk '/^ *versionCode / {print $2; exit}' android/app/build.gradle)
           version_name=$(awk -F"'" '/^ *versionName / {print $2; exit}' android/app/build.gradle)
           test -n "$version_code"

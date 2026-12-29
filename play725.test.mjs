@@ -5,7 +5,7 @@ import app,{safeURL,linkItems,LICENSED_ARTICLES,PACKAGE} from './play725.js';
 import {shortcutCard713} from './shortcutCards713.js';
 const req=(path,opts)=>new Request('https://candidate.example'+path,opts);
 test('Play candidate uses distinct branding, new news layout and no external logo requests',async()=>{
- for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.39.8/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
+ for(const approved of ['false','true']){let r=await app.fetch(req('/'),{PLAY_SPORT_DATA_APPROVED:approved});assert.equal(r.status,200);let h=await r.text();assert.match(h,/Rinkrapporten/);assert.match(h,/Hockeysurr/);assert.match(h,/Fristående hockeyapp/);assert.match(h,/Version 7.39.9/);assert.ok(!h.includes('https://sportality.cdn.s8y.se/team-logos/'));assert.match(r.headers.get('content-security-policy'),/frame-src https:\/\/www.youtube-nocookie.com/);assert.match(r.headers.get('content-security-policy'),/img-src 'self' data:/);new vm.Script(h.match(/<script>([\s\S]*)<\/script>/)[1]);}
 });
 test('Protected old endpoints reject before network access',async()=>{for(const path of ['/api/odds','/api/ai-search','/api/news?feed=shl','/api/search?q=abc','/api/club-archive','/api/lines','/api/squad'])assert.equal((await app.fetch(req(path))).status,403,path);for(const path of ['/ice19/50.webp','/shortcut/712/news.webp','/shortcut/713/unknown.webp'])assert.equal((await app.fetch(req(path))).status,404)});
 test('No permission defaults to directory, no copied headlines or fulltext',async()=>{let r=await app.fetch(req('/api/magazine?team=F%C3%A4rjestad%20BK'));let d=await r.json();assert.equal(d.approved,0);assert.deepEqual(d.items,[]);assert.ok(d.links.some(x=>x.name==='Färjestad BK'));assert.equal(LICENSED_ARTICLES.length,0);});
@@ -145,7 +145,7 @@ test('7.37.1 intro resumes before the one-tap initial team picker; skip and time
   const select={parentElement:{},addEventListener(){}};
   const context={s:{team:'Färjestad BK'},$:()=>select,localStorage:{getItem:()=>selected?'1':null},matchMedia:()=>({matches:reduced}),
    E:(tag,text,parent)=>{if(tag==='div'&&parent===context.document.body)events.push('intro');return {setAttribute(){},style:{},isConnected:true,remove(){this.isConnected=false}}},
-   document:{body:{}},CLUBS:{'Färjestad BK':['FBK','','fbk']},years:()=>51,
+   document:{body:{}},pushIntroDone751:false,refreshPushGuide751:()=>{},CLUBS:{'Färjestad BK':['FBK','','fbk']},years:()=>51,
    btn:(_,label,action)=>{if(label==='Hoppa över')skip=action},setTimeout:action=>{timeout=action},highlight9:()=>events.push('highlight'),teamChooser737:first=>{assert.equal(first,true);events.push('picker')}};
   vm.runInNewContext(h.slice(start,end)+';initTeam737()',context);
   assert.equal(select.hidden,true);
