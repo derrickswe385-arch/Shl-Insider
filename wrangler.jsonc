@@ -54,7 +54,9 @@
     "PLAY_CLUB_RSS": "true",
     "BETA_ODDS_DISPLAY": "true",
     "PLAY_TELEGRAM_ENABLED": "true",
-    "PLAY_TELEGRAM_VIDEOS": "false"
+    "PLAY_TELEGRAM_VIDEOS": "false",
+    "ANDROID_BETA_CERT_SHA256": "0F:0F:D7:77:0D:2A:C5:09:7C:C9:FC:B6:D4:B3:F1:83:18:72:11:18:7D:A3:35:34:20:AF:2D:95:C5:6E:37:DA",
+    "ANDROID_BETA_CERT_UNTIL": "2027-01-12T16:13:16Z"
   },
   "ai": {
     "binding": "AI"
