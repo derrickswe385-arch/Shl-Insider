@@ -42,6 +42,18 @@ export class HockeyForum extends BaseForum746 {
 }
 const shortcutPhotoKeys=new Set(['hockey','news','shirt','stats','media','forum','bell','ticket','fire','globe','goal','outsider']);
 export const PACKAGE='se.hockeyinsider.app';
+export const BETA_PACKAGE='se.hockeyinsider.app.beta';
+// Separate, time-limited, exact signing certificate for a closed beta. Never
+// authorize .dev packages, debug certificates, wildcards or the upload key.
+export function androidLinks752(env,now=Date.now()){
+ const result=[],valid=fp=>/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(fp);
+ const statement=(pkg,fp)=>({relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:pkg,sha256_cert_fingerprints:[fp]}});
+ const release=String(env.ANDROID_RELEASE_CERT_SHA256||'').trim().toUpperCase();
+ if(valid(release))result.push(statement(PACKAGE,release));
+ const beta=String(env.ANDROID_BETA_CERT_SHA256||'').trim().toUpperCase(),until=Date.parse(String(env.ANDROID_BETA_CERT_UNTIL||''));
+ if(accountMode712(env)==='pilot'&&valid(beta)&&beta!==release&&Number.isFinite(until)&&until>now&&until-now<=31*86400000)result.push(statement(BETA_PACKAGE,beta));
+ return result;
+}
 export const VERSION='7.39.9';
 
 const sources={shl:['SHL','shl.se'],hockeynews:['HockeyNews','hockeynews.se'],hockeysverige:['Hockeysverige','hockeysverige.se'],bladet:['Hockeybladet','hockeybladet.nu'],resultat:['Hockeyresultat','hockeyresultat.se'],vf:['Värmlands Folkblad','vf.se'],nwt:['NWT','nwt.se'],svt:['SVT Sport','svt.se'],radio:['Sveriges Radio','sverigesradio.se'],sportbladet:['Sportbladet','aftonbladet.se']};
@@ -462,7 +474,7 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(refreshDigest(
  if(p==='/hero.webp'||p==='/ice19/30.webp')return original.fetch(req,env,ctx);
  if(/^\/(?:ice19\/|shortcut\/|hero\.webp)/.test(p))return json({error:'Grafiken väntar på rättighetskontroll.'},404);
  if(p==='/manifest.webmanifest')return json({name:'Hockeysurr',short_name:'Hockeysurr',start_url:'/',display:'standalone',background_color:'#f0f3f7',theme_color:'#132943',icons:[{src:'/icon.svg?v=730',sizes:'any',type:'image/svg+xml'}]});
- if(p==='/.well-known/assetlinks.json'){let fp=String(env.ANDROID_RELEASE_CERT_SHA256||'').trim().toUpperCase();return /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(fp)?json([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:PACKAGE,sha256_cert_fingerprints:[fp]}}]):json([],404)}
+ if(p==='/.well-known/assetlinks.json'){const links=androidLinks752(env);return json(links,links.length?200:404)}
  const r=await original.fetch(req,env,ctx);if(req.method!=='GET'||!r.ok||!r.headers.get('Content-Type')?.includes('text/html'))return r;
  const headers=new Headers(r.headers);headers.delete('Content-Length');headers.delete('ETag');headers.set('Cache-Control','no-store');headers.set('Content-Security-Policy',env.BETA_CLUB_LOGOS==='true'?csp.replace('img-src \'self\' data:',"img-src 'self' data: https://sportality.cdn.s8y.se"):csp);
  const html=await r.text();try{return new Response(p==='/'?enhancePlay(html,dataApproved,oddsEnabled,telegramEnabled):html.replaceAll('SHL Insider','Hockeysurr'),{status:r.status,headers})}catch(e){return new Response('Butiksversionens innehåll behöver kontrolleras. '+esc(e.message),{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}

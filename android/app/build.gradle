@@ -19,6 +19,13 @@ android {
             applicationIdSuffix '.dev'
             versionNameSuffix '-test'
         }
+        beta {
+            initWith release
+            applicationIdSuffix '.beta'
+            versionNameSuffix '-push-beta'
+            // Deliberately unsigned until a dedicated beta key signs it.
+            signingConfig null
+        }
         release {
             // Deliberately unsigned until the owner sets up Play App Signing and the upload key.
             minifyEnabled false

@@ -59,6 +59,49 @@ jobs:
           test -n "$version_name"
           grep -Fq "versionCode='$version_code'" /tmp/hockey-badging.txt
           echo "RELEASE_VERSION=$version_name" >> "$GITHUB_ENV"
+      - name: Sign separate one-time Android push beta (explicit test only)
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[signed-push-beta]')
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd android && gradle --no-daemon :app:assembleBeta :app:lintBeta)
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          chmod 700 "$tmp"
+          export BETA_STORE_PASSWORD="$(openssl rand -hex 32)"
+          # Private, one-off key exists only on this runner. Never upload or log it.
+          keytool -genkeypair -keystore "$tmp/beta.p12" -storetype PKCS12 \
+            -storepass:env BETA_STORE_PASSWORD -keypass:env BETA_STORE_PASSWORD \
+            -alias hockey-push-beta -keyalg RSA -keysize 3072 -validity 365 \
+            -dname 'CN=Hockeysurr closed beta, O=Nordic Pixel Mechanic' -noprompt
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          unsigned=android/app/build/outputs/apk/beta/app-beta-unsigned.apk
+          mkdir -p "$RUNNER_TEMP/hockey-push-beta"
+          out="$RUNNER_TEMP/hockey-push-beta/Hockeysurr-Push-Beta.apk"
+          "$tools/zipalign" -p -f 4 "$unsigned" "$tmp/aligned.apk"
+          "$tools/apksigner" sign --ks "$tmp/beta.p12" --ks-type PKCS12 --ks-key-alias hockey-push-beta \
+            --ks-pass env:BETA_STORE_PASSWORD --key-pass env:BETA_STORE_PASSWORD --out "$out" "$tmp/aligned.apk"
+          unset BETA_STORE_PASSWORD
+          "$tools/apksigner" verify --verbose --print-certs "$out" > "$tmp/verified.txt"
+          fp=$(awk '/Signer #1 certificate SHA-256 digest:/ {print toupper($NF)}' "$tmp/verified.txt")
+          [[ "$fp" =~ ^[0-9A-F]{64}$ ]]
+          printf '%s\n' "$fp" | sed -E 's/(..)/\1:/g;s/:$//' > "$RUNNER_TEMP/hockey-push-beta/certificate-sha256.txt"
+          "$tools/aapt2" dump badging "$out" > "$tmp/badging.txt"
+          grep -Fq "name='se.hockeyinsider.app.beta'" "$tmp/badging.txt"
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$out" > "$tmp/manifest.txt"
+          grep -Fq "android.permission.POST_NOTIFICATIONS" "$tmp/manifest.txt"
+          grep -Fq "com.google.androidbrowserhelper.trusted.DelegationService" "$tmp/manifest.txt"
+          unzip -tq "$out"
+      - name: Save signed push beta (APK and public fingerprint only)
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[signed-push-beta]')
+        uses: actions/upload-artifact@v4
+        with:
+          name: hockeysurr-signed-push-beta
+          path: |
+            ${{ runner.temp }}/hockey-push-beta/Hockeysurr-Push-Beta.apk
+            ${{ runner.temp }}/hockey-push-beta/certificate-sha256.txt
+          if-no-files-found: error
+          retention-days: 7
       - name: Save internal test artifacts
         uses: actions/upload-artifact@v4
         with:

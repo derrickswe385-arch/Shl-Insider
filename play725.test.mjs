@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import app,{safeURL,linkItems,LICENSED_ARTICLES,PACKAGE} from './play725.js';
+import app,{safeURL,linkItems,LICENSED_ARTICLES,PACKAGE,BETA_PACKAGE,androidLinks752} from './play725.js';
 import {shortcutCard713} from './shortcutCards713.js';
 const req=(path,opts)=>new Request('https://candidate.example'+path,opts);
 test('Play candidate uses distinct branding, new news layout and no external logo requests',async()=>{
@@ -189,4 +189,14 @@ test('7.37.1 beta: both verified pilot accounts work with the real forum storage
   assert.equal((await(await forum(cookie(b))).json()).posts[0].mine,0);
   assert.ok((await post('/api/account',{action:'logout'},cookie(a))).headers.getSetCookie().every(x=>x.includes('Max-Age=0')));
  }finally{globalThis.fetch=previous;for(const {db} of rooms.values())db.close()}
+});
+
+// Separate beta signing association: no change to release signing, no .dev trust.
+test('closed Android beta certificate requires exact fingerprint, pilot accounts, expiration and different key',async()=>{
+ const now=Date.now(),release=Array(32).fill('AA').join(':'),beta=Array(32).fill('BB').join(':'),pilot={FORUM:{},FIREBASE_API_KEY:'fake-public-api-key-123456',FIREBASE_PROJECT_ID:'hockey-test',FIREBASE_PILOT_EMAIL:'test@example.com'},expiry=new Date(now+14*86400000).toISOString(),cfg={...pilot,ANDROID_BETA_CERT_SHA256:beta,ANDROID_BETA_CERT_UNTIL:expiry};
+ const links=androidLinks752(cfg,now);assert.equal(links.length,1);assert.equal(links[0].target.package_name,BETA_PACKAGE);assert.deepEqual(links[0].target.sha256_cert_fingerprints,[beta]);assert.equal(BETA_PACKAGE,'se.hockeyinsider.app.beta');
+ const both=androidLinks752({...cfg,ANDROID_RELEASE_CERT_SHA256:release},now);assert.deepEqual(both.map(x=>x.target.package_name),[PACKAGE,BETA_PACKAGE]);assert.equal(both[0].target.sha256_cert_fingerprints[0],release);
+ for(const c of [{...cfg,FIREBASE_PUBLIC_ACCOUNTS:'1'},{...cfg,FORUM:undefined},{...cfg,ANDROID_BETA_CERT_SHA256:'*'},{...cfg,ANDROID_BETA_CERT_UNTIL:''},{...cfg,ANDROID_BETA_CERT_UNTIL:new Date(now-1).toISOString()},{...cfg,ANDROID_BETA_CERT_UNTIL:new Date(now+32*86400000).toISOString()}])assert.deepEqual(androidLinks752(c,now),[]);
+ assert.deepEqual(androidLinks752({...cfg,ANDROID_RELEASE_CERT_SHA256:beta},now).map(x=>x.target.package_name),[PACKAGE]);
+ const r=await app.fetch(req('/.well-known/assetlinks.json'),cfg);assert.equal(r.status,200);assert.deepEqual(await r.json(),links);assert.equal(r.headers.get('cache-control'),'no-store');
 });
